@@ -6,6 +6,8 @@ import Contact from "./pages/Contact";
 import Footer from './components/Footer';
 import './style.css'
 import './index.css'
+import ProductDetails from "./pages/ProductDetails";
+import Cart from './pages/Cart'
 
 function App(){
   return (
@@ -14,9 +16,11 @@ function App(){
         <Navbar />
         <Routes>
           <Route path="/" element={<Navigate to="/Home" />} />    { /*Redirect from root to /Home*/}
+          <Route path="/Cart" element={<Cart />} />
           <Route path="/Home" element={<Home />}/>
           <Route path="/About" element={<About />}/>
           <Route path="/Contact" element={<Contact />}/>
+          <Route path="/ProductDetail/:id" element={<ProductDetails />} />  {/*Dynamic Routing/*}
           {/* <Route path="/footer" element={<Footer />}/> */}
         </Routes>
       </div>
