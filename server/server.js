@@ -24,7 +24,15 @@ app.get("/", (req, res) => {
 });
 
 // Connect Database
-connectDB();
-
+app.use(async (req, res, next) => {
+    try {
+        await connectDB();
+        next();
+    } catch (error) {
+        res.status(500).json({
+            message: "Database connection failed"
+        });
+    }
+});
 // Export Express app for Vercel
 export default app;
