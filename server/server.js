@@ -9,7 +9,7 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 5000; 
 
-app.use(cors({ origin: "https://sitara-jewels-frontend.vercel.app" }));
+app.use(cors({ origin: "https://sitara-jewels-frontend-1.vercel.app" }));
 app.use(express.json());
 
 app.use("/api/auth", authRoutes);
