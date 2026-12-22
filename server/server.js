@@ -17,22 +17,24 @@ app.use(cors({
 
 app.use(express.json());
 
+// Database Connection FIRST
+app.use(async (req, res, next) => {
+    try {
+        await connectDB();
+        next();
+    } catch (error) {
+        console.error("Database Error:", error.message);
+        res.status(500).json({
+            message: "Database connection failed"
+        });
+    }
+});
+
+// Routes AFTER Database Connection
 app.use("/api/auth", authRoutes);
 
 app.get("/", (req, res) => {
     res.send("Server is Running");
 });
 
-// Connect Database
-app.use(async (req, res, next) => {
-    try {
-        await connectDB();
-        next();
-    } catch (error) {
-        res.status(500).json({
-            message: "Database connection failed"
-        });
-    }
-});
-// Export Express app for Vercel
 export default app;
