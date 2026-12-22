@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Helmet } from "react-helmet-async";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import products from "./Products.jsx";
@@ -35,6 +36,13 @@ function ProductDetails() {
 
   return (
     <main className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-10">
+      <Helmet>
+        <title>{product.name} | Sitara Jewels</title>
+        <meta
+          name="description"
+          content={product.description}
+        />  
+      </Helmet>
       <button
         onClick={() => navigate(-1)}
         className="mb-6 text-yellow-400 hover:text-yellow-300 cursor-pointer"
@@ -88,7 +96,7 @@ function ProductDetails() {
           <button
             onClick={handleAddToCart}
             className="mt-4 bg-yellow-500 hover:bg-yellow-400 text-black font-semibold py-3 rounded-lg cursor-pointer transition">
-            Add to Cart
+            Add to Carts
           </button>
 
           {/* Remove: sirf tab dikhega jab item cart mein ho */}

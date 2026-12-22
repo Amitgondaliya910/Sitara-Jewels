@@ -9,7 +9,7 @@ const Navbar = () => {
         <nav className="w-full sticky top-0 z-50 bg-red-900 shadow-md py-3 sm:py-4">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex flex-col  sm:flex-row items-center justify-between auto sm:h-16 gap-3 sm:gap-0">
-                    <NavLink to="/Home" className="no-underline! text-2xl sm:text-3xl lg:text-4xl font-bold text-white font-poppins">
+                    <NavLink to="/home" className="no-underline! text-2xl sm:text-3xl lg:text-4xl font-bold text-white font-poppins">
                         Sitara Jewels
                     </NavLink>
                     <div className="flex flex-wrap gap-4 sm:gap-8 justify-center items-center">
@@ -22,12 +22,16 @@ const Navbar = () => {
                                 {cartCount}
                             </span>
                         </Link>
-                        <NavLink to="/Home" className="no-underline! text-lg sm:text-lg font-medium rounded-lg sm:px-4 sm:py-3 text-white hover:bg-gray-600 hover:text-gray-900 shadow-xl">Home</NavLink>
-                        <NavLink to="/About" className="no-underline! text-lg sm:text-lg font-medium rounded-lg sm:px-4 sm:py-3 text-white hover:bg-gray-600 hover:text-gray-900 shadow-xl">About</NavLink>
-                        <NavLink to="/Contact" className="no-underline! text-lg sm:text-lg font-medium rounded-lg sm:px-4 sm:py-3 text-white hover:bg-gray-600 hover:text-gray-900 shadow-xl">Contact</NavLink>
+                        <NavLink to="/home" className="no-underline! text-lg sm:text-lg font-medium rounded-lg sm:px-4 sm:py-3 text-white hover:bg-gray-600 hover:text-gray-900 shadow-xl">Home</NavLink>
+                        <NavLink to="/about" className="no-underline! text-lg sm:text-lg font-medium rounded-lg sm:px-4 sm:py-3 text-white hover:bg-gray-600 hover:text-gray-900 shadow-xl">About</NavLink>
+                        <NavLink to="/contact-us" className="no-underline! text-lg sm:text-lg font-medium rounded-lg sm:px-4 sm:py-3 text-white hover:bg-gray-600 hover:text-gray-900 shadow-xl">Contact</NavLink>
+                        <NavLink to="/register" className="no-underline! text-lg sm:text-lg font-medium rounded-lg sm:px-4 sm:py-3 text-white hover:bg-gray-600 hover:text-gray-900 shadow-xl">Register</NavLink>
+                        <NavLink to="/login" className="no-underline! text-lg sm:text-lg font-medium rounded-lg sm:px-4 sm:py-3 text-white hover:bg-gray-600 hover:text-gray-900 shadow-xl">Login</NavLink>
+                        <NavLink to="/profile" className="no-underline! text-lg sm:text-lg font-medium rounded-lg sm:px-4 sm:py-3 text-white hover:bg-gray-600 hover:text-gray-900 shadow-xl">Profile</NavLink>
+
+
                     </div>
                 </div>
-
             </div>
         </nav>
     )

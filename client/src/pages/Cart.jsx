@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { Helmet } from "react-helmet-async";
 import { useDispatch, useSelector } from "react-redux";
 import {
   increaseQuantity,
@@ -31,6 +32,9 @@ function Cart() {
 
   return (
     <main className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-10">
+      <Helmet>
+        <title>Shopping Cart | Sitara Jewels</title>
+      </Helmet>
       <h2 className="text-3xl font-bold text-yellow-400 text-center mb-8">
         Your Cart
       </h2>

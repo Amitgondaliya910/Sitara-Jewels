@@ -1,6 +1,12 @@
+import { Helmet } from "react-helmet-async";
+
 const Contact = () => {
   return (
+
     <main className="w-full flex justify-center px-6 py-12">
+      <Helmet>
+        <title>Contact Us | Sitara Jewels</title>
+      </Helmet>
       <div className="w-full max-w-xl bg-gray-900 border border-yellow-500/30 rounded-2xl p-8 shadow-lg">
 
         <h2 className="text-3xl font-bold text-white mb-6 text-center">

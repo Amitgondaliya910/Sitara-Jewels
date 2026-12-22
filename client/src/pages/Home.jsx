@@ -1,3 +1,4 @@
+import { Helmet } from "react-helmet-async";
 import { useState } from "react";
 import products from "./Products.jsx";
 import { useDispatch, useSelector } from "react-redux";
@@ -22,7 +23,7 @@ function ProductCard({ product }) {
 
   return (
     <div className="flex flex-col h-full bg-gray-900 border border-yellow-500/30 rounded-2xl overflow-hidden shadow-lg hover:shadow-yellow-500/20 transition">
-      <Link to={`/ProductDetail/${product.id}`}>
+      <Link to={`/product-detail/${product.id}`}>
         <img
           src={product.img}
           alt={product.name}
@@ -107,7 +108,7 @@ function ProductCard({ product }) {
           </>
         )}
         <button
-          onClick={() => navigate(`/ProductDetail/${product.id}`)}
+          onClick={() => navigate(`/product-detail/${product.id}`)}
           className="mt-3 bg-red-600 hover:bg-red-500 text-white font-semibold py-2 rounded-lg cursor-pointer transition">
           View Details
         </button>
@@ -118,23 +119,24 @@ function ProductCard({ product }) {
 
 function Home() {
   const [selectedCategory, setSelectedCategory] = useState("All");
-
   const categories = [
     "All",
     ...new Set(products.map((product) => product.category)),
   ];
-
   const filteredProducts =
     selectedCategory === "All"
       ? products
       : products.filter((product) => product.category === selectedCategory);
 
   return (
+    <>
+    <Helmet>
+        <title>Home | Sitara Jewels</title>
+      </Helmet>
     <main className="w-full max-w-7xl mx-auto px-6 py-10">
       <h2 className="text-3xl md:text-4xl font-bold text-yellow-400 text-center mb-6">
         Jewellery Collection
       </h2>
-
       <div className="flex flex-wrap justify-center gap-3 mb-8">
         {categories.map((category) => (
           <button
@@ -155,7 +157,9 @@ function Home() {
         ))}
       </div>
     </main>
+    </>
   );
+  
 }
 
 export default Home;
