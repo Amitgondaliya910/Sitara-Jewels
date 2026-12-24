@@ -36,10 +36,21 @@ const cartSlice = createSlice({
     removeFromCart: (state, action) => {
       state.items = state.items.filter((item) => item.id !== action.payload);
     },
+
+    // Logout hone par cart ko empty karna zaroori hai,
+    // warna next user ko pichle customer ke cart items dikh sakte hain.
+    clearCart: (state) => {
+      state.items = [];
+    },
   },
 });
 
-export const { addToCart, increaseQuantity, decreaseQuantity, removeFromCart } =
-  cartSlice.actions;
+export const {
+  addToCart,
+  increaseQuantity,
+  decreaseQuantity,
+  removeFromCart,
+  clearCart,
+} = cartSlice.actions;
 
 export default cartSlice.reducer;

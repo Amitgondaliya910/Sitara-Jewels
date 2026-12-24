@@ -1,165 +1,249 @@
 import { Helmet } from "react-helmet-async";
-import { useState } from "react";
-import products from "./Products.jsx";
+import { useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import {
-  addToCart,
-  increaseQuantity,
-  decreaseQuantity,
-  removeFromCart,
+    addToCart,
+    increaseQuantity,
+    decreaseQuantity,
+    removeFromCart,
 } from "../store/cartSlice";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useLocation } from "react-router-dom";
+import { isCustomer } from "../utils/auth";
 
-// Ek product ka card. Har card ki quantity alag hai.
+// Ek product ka card. Har card ki local quantity alag hai.
 function ProductCard({ product }) {
-  const navigate = useNavigate();
-  const dispatch = useDispatch();   //updates cart data
-  const [quantity, setQuantity] = useState(1);
+    const navigate = useNavigate();
+    const location = useLocation();
+    const dispatch = useDispatch();
+    const [quantity, setQuantity] = useState(1);
 
-  // Cart mein is product ki item (undefined = cart mein nahi hai)
-  const cartItem = useSelector((state) => //reads cart data
-    state.cart.items.find((item) => item.id === product.id)
-  );
+    // Cart mein is product ki item (undefined = cart mein nahi hai)
+    const cartItem = useSelector((state) =>
+        state.cart.items.find((item) => item.id === product.id)
+    );
 
-  return (
-    <div className="flex flex-col h-full bg-gray-900 border border-yellow-500/30 rounded-2xl overflow-hidden shadow-lg hover:shadow-yellow-500/20 transition">
-      <Link to={`/product-detail/${product.id}`}>
-        <img
-          src={product.img}
-          alt={product.name}
-          className="w-full h-[300px] object-cover"
-        />
-      </Link>
+    const handleAddToCart = () => {
+        // Sirf logged-in Customer cart me item add kar sakta hai.
+        // Public user ko /login par redirect karte hain aur current path save karte hain
+        // taaki login karte hi wo wapis yahan aa kar cart me add kar sake.
+        if (!isCustomer()) {
+            navigate("/login", {
+                state: {
+                    from: location.pathname,
+                    message: "Please login or register to add items to your cart.",
+                },
+            });
+            return;
+        }
+        dispatch(addToCart(product, quantity));
+        setQuantity(1);
+    };
 
-      <div className="flex flex-col flex-1 p-4">
-        <span className="self-start bg-yellow-500/20 text-yellow-400 text-xs font-medium px-3 py-1 rounded-full">
-          {product.category}
-        </span>
-        <h5 className="mt-3 text-lg font-semibold text-white">
-          {product.name}
-        </h5>
-        <p className="mt-3 text-lg font-bold text-yellow-400">
-          ₹{product.price}
-        </p>
+    return (
+        <div className="flex flex-col h-full bg-neutral-900 border border-amber-500/20 rounded-2xl overflow-hidden shadow-lg hover:border-amber-500/50 hover:shadow-amber-500/10 transition-all">
+            <Link to={`/product-detail/${product.id}`} className="overflow-hidden">
+                <img
+                    src={product.img}
+                    alt={product.name}
+                    className="w-full h-[280px] object-cover hover:scale-105 transition-transform duration-300"
+                />
+            </Link>
 
-        {!cartItem ? (
-          /* Cart mein nahi hai: quantity chuno aur add karo */
-          <>
-            <div className="mt-3 flex items-center justify-start gap-5">
-              <div className="text-sm font-medium text-gray-200">Qty:</div>
-              <div className="flex items-center border border-yellow-500/40 rounded-lg overflow-hidden">
-                <button
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  className="px-3 py-1 text-white hover:bg-gray-700 cursor-pointer transition"
-                >
-                  −
-                </button>
-                <span className="w-10 text-center font-semibold text-white">
-                  {quantity}
+            <div className="flex flex-col flex-1 p-5">
+                <span className="self-start bg-amber-500/15 text-amber-400 border border-amber-500/25 text-xs font-medium px-3 py-1 rounded-full">
+                    {product.category}
                 </span>
-                <button
-                  onClick={() => setQuantity((q) => q + 1)}
-                  className="px-3 py-1 text-white hover:bg-gray-700 cursor-pointer transition"
-                >
-                  +
-                </button>
-              </div>
-            </div>
+                <h5 className="mt-3 text-lg font-semibold text-white">
+                    {product.name}
+                </h5>
+                <p className="mt-2 text-xl font-bold text-amber-400">
+                    ₹{product.price}
+                </p>
 
-            <button
-              onClick={() => {
-                dispatch(addToCart(product, quantity));
-                setQuantity(1);
-              }}
-              className="mt-3 bg-yellow-500 hover:bg-yellow-400 text-black font-semibold py-2 rounded-lg cursor-pointer transition"
-            >
-              Add to Cart
-            </button>
-          </>
-        ) : (
-          /* Cart mein hai: quantity badhao/ghatao aur remove karo */
-          <>
-            <p className="mt-3 text-sm text-green-400 text-center">
-              Cart Piece is {cartItem.quantity}
-            </p>
+                <div className="mt-auto pt-4 flex flex-col gap-3">
+                    {!cartItem ? (
+                        /* Cart mein nahi hai: quantity chuno aur add karo */
+                        <>
+                            <div className="flex items-center justify-between">
+                                <span className="text-sm font-medium text-neutral-300">Qty:</span>
+                                <div className="flex items-center border border-amber-500/35 rounded-lg overflow-hidden bg-neutral-950">
+                                    <button
+                                        type="button"
+                                        onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                                        className="px-3 py-1 text-white hover:bg-neutral-800 cursor-pointer transition"
+                                    >
+                                        −
+                                    </button>
+                                    <span className="w-10 text-center font-semibold text-white text-sm">
+                                        {quantity}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setQuantity((q) => q + 1)}
+                                        className="px-3 py-1 text-white hover:bg-neutral-800 cursor-pointer transition"
+                                    >
+                                        +
+                                    </button>
+                                </div>
+                            </div>
 
-            <div className="mt-2 flex items-center justify-center border border-yellow-500/40 rounded-lg overflow-hidden">
-              <button
-                onClick={() => dispatch(decreaseQuantity(product.id))}
-                className="px-3 py-1 text-white hover:bg-gray-700 cursor-pointer transition"
-              >
-                −
-              </button>
-              <span className="w-10 text-center font-semibold text-white">
-                {cartItem.quantity}
-              </span>
-              <button
-                onClick={() => dispatch(increaseQuantity(product.id))}
-                className="px-3 py-1 text-white hover:bg-gray-700 cursor-pointer transition"
-              >
-                +
-              </button>
+                            <button
+                                type="button"
+                                onClick={handleAddToCart}
+                                className="w-full bg-amber-500 hover:bg-amber-400 text-neutral-950 font-semibold py-2.5 rounded-xl cursor-pointer transition-colors"
+                            >
+                                Add to Cart
+                            </button>
+                        </>
+                    ) : (
+                        /* Cart mein hai: quantity badhao/ghatao aur remove karo */
+                        <>
+                            <p className="text-sm text-emerald-400 text-center font-medium">
+                                In Cart: {cartItem.quantity}
+                            </p>
+
+                            <div className="flex items-center justify-center border border-amber-500/35 rounded-lg overflow-hidden bg-neutral-950">
+                                <button
+                                    type="button"
+                                    onClick={() => dispatch(decreaseQuantity(product.id))}
+                                    className="px-4 py-1.5 text-white hover:bg-neutral-800 cursor-pointer transition"
+                                >
+                                    −
+                                </button>
+                                <span className="w-12 text-center font-semibold text-white text-sm">
+                                    {cartItem.quantity}
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => dispatch(increaseQuantity(product.id))}
+                                    className="px-4 py-1.5 text-white hover:bg-neutral-800 cursor-pointer transition"
+                                >
+                                    +
+                                </button>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => dispatch(removeFromCart(product.id))}
+                                className="w-full border border-rose-500/50 text-rose-400 hover:bg-rose-500 hover:text-white font-medium py-2 rounded-xl cursor-pointer transition-colors"
+                            >
+                                Remove from Cart
+                            </button>
+                        </>
+                    )}
+
+                    <button
+                        type="button"
+                        onClick={() => navigate(`/product-detail/${product.id}`)}
+                        className="w-full bg-neutral-800 hover:bg-neutral-700 text-amber-300 border border-amber-500/30 font-medium py-2.5 rounded-xl cursor-pointer transition-colors"
+                    >
+                        View Details
+                    </button>
+                </div>
             </div>
-            <button
-              onClick={() => dispatch(removeFromCart(product.id))}
-              className="mt-3 border border-red-500/60 text-red-400 hover:bg-red-500 hover:text-white font-medium py-2 rounded-lg cursor-pointer transition">
-              Remove from Cart
-            </button>
-          </>
-        )}
-        <button
-          onClick={() => navigate(`/product-detail/${product.id}`)}
-          className="mt-3 bg-red-600 hover:bg-red-500 text-white font-semibold py-2 rounded-lg cursor-pointer transition">
-          View Details
-        </button>
-      </div>
-    </div>
-  );
+        </div>
+    );
 }
 
 function Home() {
-  const [selectedCategory, setSelectedCategory] = useState("All");
-  const categories = [
-    "All",
-    ...new Set(products.map((product) => product.category)),
-  ];
-  const filteredProducts =
-    selectedCategory === "All"
-      ? products
-      : products.filter((product) => product.category === selectedCategory);
+    const [selectedCategory, setSelectedCategory] = useState("All");
 
-  return (
-    <>
-    <Helmet>
-        <title>Home | Sitara Jewels</title>
-      </Helmet>
-    <main className="w-full max-w-7xl mx-auto px-6 py-10">
-      <h2 className="text-3xl md:text-4xl font-bold text-yellow-400 text-center mb-6">
-        Jewellery Collection
-      </h2>
-      <div className="flex flex-wrap justify-center gap-3 mb-8">
-        {categories.map((category) => (
-          <button
-            key={category}
-            onClick={() => setSelectedCategory(category)}
-            className={`px-4 py-2 rounded-full border font-medium transition cursor-pointer ${selectedCategory === category
-              ? "bg-yellow-500 border-yellow-500 text-black"
-              : "bg-transparent border-yellow-500/40 text-gray-100 hover:bg-gray-700"
-              }`}
-          >
-            {category}
-          </button>
-        ))}
-      </div>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-        {filteredProducts.map((product) => (
-          <ProductCard key={product.id} product={product} />
-        ))}
-      </div>
-    </main>
-    </>
-  );
-  
+    const [products, setProducts] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+     useEffect(() => {
+
+        const fetchProducts = async () => {
+
+            try {
+                const response = await fetch(
+                    "http://localhost:5000/api/products"
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.message || "Failed to fetch products");
+                }
+
+                // MongoDB data ko existing ProductCard format mein convert karna
+                const formattedProducts = data.products.map((product) => ({
+                    ...product,
+                    id: product._id,
+                    img: product.image
+                }));
+
+                setProducts(formattedProducts);
+
+            } catch (error) {
+                setError(error.message);
+
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchProducts();
+
+    }, []);
+
+    const uniqueCategories = [
+            ...new Map(
+                products
+                    .filter((product) => product.category?.trim())
+                    .map((product) => [
+                    product.category.trim().toLowerCase(),
+                    product.category.trim()
+                ])
+            ).values()
+    ];
+
+    const categories = ["All", ...uniqueCategories];
+    const filteredProducts =
+        selectedCategory === "All"
+            ? products
+            : products.filter((product) => product.category === selectedCategory);
+
+    return (
+        <>
+            <Helmet>
+                <title>Home | Sitara Jewels</title>
+            </Helmet>
+            <main className="w-full max-w-7xl mx-auto px-4 sm:px-6 py-10">
+                <div className="text-center mb-8">
+                    <h1 className="text-3xl md:text-4xl font-bold text-amber-400">
+                        Jewellery Collection
+                    </h1>
+                    <p className="text-neutral-400 mt-2 text-sm sm:text-base">
+                        Discover timeless pieces crafted for every occasion
+                    </p>
+                </div>
+
+                <div className="flex flex-wrap justify-center gap-3 mb-10">
+                    {categories.map((category) => (
+                        <button
+                            type="button"
+                            key={category}
+                            onClick={() => setSelectedCategory(category)}
+                            className={`px-5 py-2 rounded-full border text-sm font-medium transition-colors cursor-pointer ${
+                                selectedCategory === category
+                                    ? "bg-amber-500 border-amber-500 text-neutral-950 font-semibold"
+                                    : "bg-neutral-900 border-amber-500/30 text-neutral-200 hover:border-amber-400 hover:text-amber-300"
+                            }`}
+                        >
+                            {category}
+                        </button>
+                    ))}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {filteredProducts.map((product) => (
+                        <ProductCard key={product.id} product={product} />
+                    ))}
+                </div>
+            </main>
+        </>
+    );
 }
 
 export default Home;

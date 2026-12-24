@@ -4,11 +4,14 @@ import Footer from "../components/Footer";
 
 function MainLayout() {
     return (
-        <>
+        <div className="min-h-screen flex flex-col bg-neutral-950 text-neutral-100">
             <Navbar />
-            <Outlet />      {/*Outlet Layout ke andar matching child page ko render (display) karta hai.*/  }
+            {/* flex-1 se page content bachhi hui height le leta hai aur Footer bottom me pinned rehta hai */}
+            <div className="flex-1">
+                <Outlet />
+            </div>
             <Footer />
-        </>
+        </div>
     );
 }
 

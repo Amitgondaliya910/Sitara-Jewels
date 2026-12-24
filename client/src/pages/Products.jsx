@@ -1,11 +1,71 @@
-import img1 from "../assets/img1.jpg";
-import img2 from "../assets/img2.jpg";
-import img4 from "../assets/img4.jpg";
+import { useState, useEffect } from "react";
 
-const products = [
-  { id: 1, img: img1, name: "Pearl Necklace", description: "Elegant pearl necklace is Nice Products for Our Shop.", category: "Necklaces", price: 2499 },
-  { id: 2, img: img2, name: "Gold Hoop Earrings", description: "Stylish gold hoop earrings can people very Buy it.", category: "Earrings", price: 1299 },
-  { id: 3, img: img4, name: "Silver Ring", description: "Beautiful silver ring is shining to glowing.", category: "Rings", price: 899 },
-];
+function Products() {
 
-export default products;
+      const [products, setProducts] = useState([]);
+      const [loading, setLoading] = useState(true);
+      const [error, setError] = useState("");
+
+      useEffect(() => {
+
+          const fetchProducts = async () => {
+            try {
+                const response = await fetch("http://localhost:5000/api/products");
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                  throw new Error(
+                      data.message || "Failed to fetch products"
+
+                  );
+                }
+
+                setProducts(data.products);
+            } catch(error) {
+                setError(error.message);
+            } finally {
+                setLoading(false);
+            }
+
+          };
+
+          fetchProducts();
+      }, []);
+
+      if (loading) return <p>Loading products...</p>;
+      if (error) return <p>{error}</p>;
+
+      return (
+        <div className="container py-4">
+            <h2>Our Products</h2>
+
+            <div className="row">
+                {products.map((product) => (    //Har product ka card display karna
+                    <div
+                        key={product._id}
+                        className="col-md-4 mb-4"
+                    >
+                        <div className="card">
+                            <img
+                                src={product.image}
+                                alt={product.name}
+                                className="card-img-top"
+                            />
+
+                            <div className="card-body">
+                                <h5>{product.name}</h5>
+                                <p>{product.description}</p>
+                                <p>₹{product.price}</p>
+                                <p>{product.category}</p>
+                            </div>
+                        </div>
+                    </div>
+                ))}
+            </div>
+        </div>
+        
+    );
+}
+
+export default Products;

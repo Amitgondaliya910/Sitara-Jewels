@@ -3,13 +3,21 @@ import cors from "cors";
 import dotenv from "dotenv";
 import connectDB from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
+import productRoutes from "./routes/productRoutes.js";
+
 
 dotenv.config();
 
 const app = express();
 
+const allowedOrigins = [
+    "https://sitara-jewels-f.vercel.app",
+    "http://localhost:5173",
+    "http://localhost:5174",
+];
+
 app.use(cors({
-    origin: "https://sitara-jewels-f.vercel.app",
+    origin: allowedOrigins,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
     credentials: true
@@ -32,9 +40,17 @@ app.use(async (req, res, next) => {
 
 // Routes AFTER Database Connection
 app.use("/api/auth", authRoutes);
+app.use("/api/products", productRoutes);    //routes can connect to server
 
 app.get("/", (req, res) => {
     res.send("Server is Running");
 });
+
+if (!process.env.VERCEL) {
+    const PORT = process.env.PORT || 5000;
+    app.listen(PORT, () => {
+        console.log(`Server running on http://localhost:${PORT}`);
+    });
+}
 
 export default app;
