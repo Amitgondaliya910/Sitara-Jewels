@@ -41,6 +41,7 @@ app.use(async (req, res, next) => {
 // Routes AFTER Database Connection
 app.use("/api/auth", authRoutes);
 app.use("/api/products", productRoutes);    //routes can connect to server
+app.use("/uploads", express.static("uploads")); //browser can access uploaded img
 
 app.get("/", (req, res) => {
     res.send("Server is Running");

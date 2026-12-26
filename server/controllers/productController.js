@@ -1,26 +1,61 @@
 import Product from "../models/Product.js"
 
+const resolveCanonicalCategory = async (rawCategory, excludeProductId = null) => {
+    const cleaned = String(rawCategory ?? "").trim().replace(/\s+/g, " ");
+    if (!cleaned) return "";
+
+    const filter = excludeProductId ? { _id: { $ne: excludeProductId } } : {};
+    const existingCategories = await Product.distinct("category", filter);
+    const cleanedKey = cleaned.toLowerCase();
+
+    const match = existingCategories.find(
+        (cat) =>
+            typeof cat === "string" &&
+            cat.trim().replace(/\s+/g, " ").toLowerCase() === cleanedKey
+    );
+
+    return match ? match.trim().replace(/\s+/g, " ") : cleaned;
+};
 
 //add products
 export const createProduct = async (req, res) => {
 
     try {
-        const product = await Product.create(req.body); //Admin form ya Postman se aaya product data.
 
-        return res.status(201).json({
+        if (!req.file) {
+            return res.status(400).json({
+                message: "Please select an image"
+            });
+        }
+
+        const imagePath = `${req.protocol}://${req.get("host")}/uploads/${req.file.filename}`;
+
+        const product = await Product.create({
+
+            name: req.body.name,
+            description: req.body.description,
+            price: Number(req.body.price),
+            category: req.body.category,
+            stock: Number(req.body.stock || 0),
+            image: imagePath
+
+        });
+
+        res.status(201).json({
             success: true,
             message: "Product added successfully",
             product
         });
 
-    } catch(err) {
-        return res.status(400).json({
+    } catch (error) {
+
+        res.status(400).json({
             success: false,
-            message: err.message
+            message: error.message
         });
+
     }
 };
-
 
 //read all products(get)
 export const getProducts = async (req, res) => {
@@ -68,35 +103,53 @@ export const getSingleProducts = async (req, res) => {
 
 //update products
 export const updateProduct = async (req, res) => {
+
     try {
-        const product = await Product.findByIdAndUpdate(    //specific product update kareg
+
+        const updateData = {
+            name: req.body.name,
+            description: req.body.description,
+            price: Number(req.body.price),
+            category: req.body.category,
+            stock: Number(req.body.stock || 0)
+        };
+
+        // New image selected?
+        if (req.file) {
+
+            updateData.image =
+                `${req.protocol}://${req.get("host")}/uploads/${req.file.filename}`;
+
+        }
+
+        const product = await Product.findByIdAndUpdate(
             req.params.id,
-            req.body,
+            updateData,
             {
                 new: true,
                 runValidators: true
             }
         );
 
-        if(!product) {
+        if (!product) {
             return res.status(404).json({
-                success: false,
                 message: "Product not found"
             });
-
         }
 
-        return res.status(404).json({
-                success: true,
-                message: "Product updated successfully",
-                product
+        res.status(200).json({
+            success: true,
+            message: "Product updated successfully",
+            product
         });
-        
-    } catch(err) {
-        return res.status(400).json({
+
+    } catch (error) {
+
+        res.status(400).json({
             success: false,
-            message: err.message
+            message: error.message
         });
+
     }
 };
 

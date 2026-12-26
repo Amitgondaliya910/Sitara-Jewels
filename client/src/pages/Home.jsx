@@ -9,6 +9,15 @@ import {
 } from "../store/cartSlice";
 import { useNavigate, Link, useLocation } from "react-router-dom";
 import { isCustomer } from "../utils/auth";
+import {
+    getUniqueCategories,
+    normalizeCategoryKey,
+    normalizeCategoryLabel,
+} from "../utils/category";
+
+const API_BASE = (
+    import.meta.env.VITE_API_URL || "http://localhost:5000"
+).replace(/\/$/, "");
 
 // Ek product ka card. Har card ki local quantity alag hai.
 function ProductCard({ product }) {
@@ -51,7 +60,7 @@ function ProductCard({ product }) {
 
             <div className="flex flex-col flex-1 p-5">
                 <span className="self-start bg-amber-500/15 text-amber-400 border border-amber-500/25 text-xs font-medium px-3 py-1 rounded-full">
-                    {product.category}
+                    {normalizeCategoryLabel(product.category)}
                 </span>
                 <h5 className="mt-3 text-lg font-semibold text-white">
                     {product.name}
@@ -157,7 +166,7 @@ function Home() {
 
             try {
                 const response = await fetch(
-                    "http://localhost:5000/api/products"
+                    `${API_BASE}/api/products`
                 );
 
                 const data = await response.json();
@@ -187,22 +196,17 @@ function Home() {
 
     }, []);
 
-    const uniqueCategories = [
-            ...new Map(
-                products
-                    .filter((product) => product.category?.trim())
-                    .map((product) => [
-                    product.category.trim().toLowerCase(),
-                    product.category.trim()
-                ])
-            ).values()
-    ];
+    const uniqueCategories = getUniqueCategories(products, { excludeAll: true });
 
     const categories = ["All", ...uniqueCategories];
     const filteredProducts =
         selectedCategory === "All"
             ? products
-            : products.filter((product) => product.category === selectedCategory);
+            : products.filter(
+                  (product) =>
+                      normalizeCategoryKey(product.category) ===
+                      normalizeCategoryKey(selectedCategory)
+              );
 
     return (
         <>

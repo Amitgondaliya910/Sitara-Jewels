@@ -1,12 +1,17 @@
 import { NavLink } from "react-router-dom";
-import { FiGrid, FiX } from "react-icons/fi";
+import { FiGrid, FiPackage, FiX } from "react-icons/fi";
 
-// Minimal Admin Sidebar menu — sirf Dashboard rakha hai (My Profile top-right dropdown se open hota hai)
+// Admin Sidebar menu — Dashboard aur Products (My Profile top-right dropdown se open hota hai)
 const menuItems = [
     {
         name: "Dashboard",
         path: "/admin/dashboard",
         icon: <FiGrid size={19} />,
+    },
+    {
+        name: "Products",
+        path: "/admin/products",
+        icon: <FiPackage size={19} />,
     },
 ];
 
@@ -66,9 +71,6 @@ function AdminSidebar({ isOpen, onClose }) {
                         </NavLink>
                         
                     ))}
-                        <NavLink to="/admin/products">
-                            Products
-                        </NavLink>
                 </nav>
 
                 <div className="p-4 border-t border-neutral-800 text-center">

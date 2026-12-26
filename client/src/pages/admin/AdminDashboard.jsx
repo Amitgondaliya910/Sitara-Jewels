@@ -11,6 +11,7 @@ import {
 } from "react-icons/fi";
 import { clearAuthSession, getToken, getUser } from "../../utils/auth";
 import { clearCart } from "../../store/cartSlice";
+import { getUniqueCategories } from "../../utils/category";
 
 function AdminDashboard() {
     const navigate = useNavigate();
@@ -95,9 +96,7 @@ function AdminDashboard() {
 
     }, []);
 
-        const totalCategories = new Set(        //Set() duplicate categories ko remove karta hai.
-            products.map((product) => product.category).filter(Boolean)
-        ).size;
+        const totalCategories = getUniqueCategories(products).length;
 
         const stats = [
         {

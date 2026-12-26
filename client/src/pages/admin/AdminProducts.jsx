@@ -7,6 +7,11 @@ import {
     FiX,
     FiRefreshCw
 } from "react-icons/fi";
+import {
+    getUniqueCategories,
+    normalizeCategoryKey,
+    resolveExistingCategory
+} from "../../utils/category";
 
 const API_BASE = (
     import.meta.env.VITE_API_URL || "http://localhost:5000"
@@ -19,7 +24,7 @@ const initialForm = {
     description: "",
     price: "",
     category: "",
-    image: "",
+    image: null,
     stock: ""
 };
 
@@ -90,68 +95,53 @@ function AdminProducts() {
     };
 
 
+    const existingCategories = getUniqueCategories(products);
+
     // 3. CREATE + UPDATE PRODUCT
 
     const handleSubmit = async (e) => {
+    e.preventDefault();
 
-        e.preventDefault();
+    try {
+        const payload = new FormData();
 
-        try {
+        payload.append("name", formData.name);
+        payload.append("description", formData.description);
+        payload.append("price", formData.price);
+        payload.append("category", formData.category);
+        payload.append("stock", formData.stock || 0);
 
-            setSaving(true);
-            setMessage("");
-            setError("");
-
-            const productData = {
-                ...formData,
-                name: formData.name.trim(),
-                price: Number(formData.price),
-                stock: Number(formData.stock || 0)
-            };
-
-            const url = editingId
-                ? `${API_URL}/${editingId}`
-                : API_URL;
-
-            const method = editingId ? "PUT" : "POST";
-
-            const response = await fetch(url, {
-
-                method,
-                headers: {
-                    "Content-Type": "application/json"
-                },
-
-                body: JSON.stringify(productData)
-
-            });
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(
-                    data.message || "Product operation failed"
-                );
-            }
-
-            setMessage(data.message);
-
-            // Reset Form
-            setFormData(initialForm);
-            setEditingId(null);
-
-            // Refresh Products
-            await fetchProducts();
-
-        } catch (error) {
-
-            setError(error.message);
-
-        } finally {
-
-            setSaving(false);
+        if (formData.image) {
+            payload.append("image", formData.image);
         }
-    };
+
+        const url = editingId
+            ? `${API_URL}/${editingId}`
+            : API_URL;
+
+        const method = editingId ? "PUT" : "POST";
+
+        const response = await fetch(url, {
+            method,
+            body: payload
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message);
+        }
+
+        setMessage(data.message);
+        setFormData(initialForm);
+        setEditingId(null);
+
+        await fetchProducts();
+
+    } catch (error) {
+        setError(error.message);
+    }
+};
 
     // 4. EDIT PRODUCT
 
@@ -169,7 +159,7 @@ function AdminProducts() {
 
             category: product.category || "",
 
-            image: product.image || "",
+            image: null,
 
             stock: product.stock ?? 0
 
@@ -383,12 +373,47 @@ function AdminProducts() {
                             <input
                                 type="text"
                                 name="category"
+                                list="existing-categories"
                                 value={formData.category}
                                 onChange={handleChange}
                                 placeholder="e.g. Rings, Necklaces"
                                 required
                                 className="w-full bg-neutral-950 border border-neutral-700 rounded-lg px-4 py-3 outline-none focus:border-amber-500"
                             />
+
+                            <datalist id="existing-categories">
+                                {existingCategories.map((cat) => (
+                                    <option key={cat} value={cat} />
+                                ))}
+                            </datalist>
+
+                            {existingCategories.length > 0 && (
+                                <div className="flex flex-wrap gap-2 mt-2.5">
+                                    {existingCategories.map((cat) => {
+                                        const isSelected =
+                                            normalizeCategoryKey(formData.category) ===
+                                            normalizeCategoryKey(cat);
+                                        return (
+                                            <button
+                                                key={cat}
+                                                type="button"
+                                                onClick={() =>
+                                                    setFormData((prev) => ({
+                                                        ...prev,
+                                                        category: cat
+                                                    }))
+                                                }
+                                                className={`px-3 py-1 rounded-full text-xs font-medium border transition cursor-pointer ${isSelected
+                                                        ? "bg-amber-500 border-amber-500 text-neutral-950"
+                                                        : "bg-neutral-950 border-neutral-700 text-neutral-300 hover:border-amber-500/60 hover:text-amber-300"
+                                                    }`}
+                                            >
+                                                {cat}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
 
                         </div>
 
@@ -417,23 +442,34 @@ function AdminProducts() {
                         {/* IMAGE URL */}
 
                         <div className="md:col-span-2">
-
                             <label className="block text-sm text-neutral-300 mb-2">
-                                Product Image URL *
+                                Product Image *
                             </label>
-
-                            <input
-                                type="url"
-                                name="image"
-                                value={formData.image}
-                                onChange={handleChange}
-                                placeholder="Enter image URL"
-                                required
-                                className="w-full bg-neutral-950 border border-neutral-700 rounded-lg px-4 py-3 outline-none focus:border-amber-500"
-                            />
-
+                            <div className="flex items-center gap-3">
+                                <label
+                                    htmlFor="productImage"
+                                    className="cursor-pointer bg-amber-500 hover:bg-amber-400 text-neutral-950 text-sm font-semibold px-4 py-2 rounded-lg transition"
+                                >
+                                    Choose Image
+                                </label>
+                                <input
+                                    id="productImage"
+                                    type="file"
+                                    accept="image/*"
+                                    hidden
+                                    required={!editingId}
+                                    onChange={(e) => {
+                                        setFormData({
+                                            ...formData,
+                                            image: e.target.files[0]
+                                        });
+                                    }}
+                                />
+                                <span className="text-xs text-neutral-400">
+                                    {formData.image?.name || "No image selected"}
+                                </span>
+                            </div>
                         </div>
-
 
                         {/* DESCRIPTION */}
 
