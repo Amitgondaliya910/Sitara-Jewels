@@ -5,6 +5,7 @@ import { FiShoppingCart, FiUser, FiChevronDown, FiLogOut } from "react-icons/fi"
 import {
     AUTH_CHANGE_EVENT,
     clearAuthSession,
+    getToken,
     getUser,
     isAuthenticated,
 } from "../utils/auth";
@@ -53,6 +54,45 @@ const Navbar = () => {
             window.removeEventListener("storage", syncAuth);
         };
     }, []);
+
+    // Verify customer session is still active/existing on mount & window focus
+    useEffect(() => {
+        if (!authState.loggedIn || authState.user?.role === "admin") {
+            return undefined;
+        }
+
+        let isMounted = true;
+        const verifySession = async () => {
+            const token = getToken();
+            if (!token) return;
+
+            try {
+                const res = await fetch(`${import.meta.env.VITE_API_URL}/api/auth/profile`, {
+                    headers: { Authorization: `Bearer ${token}` },
+                });
+
+                if (res.status === 401 && isMounted) {
+                    const data = await res.json().catch(() => ({}));
+                    clearAuthSession();
+                    dispatch(clearCart());
+                    navigate("/login", {
+                        replace: true,
+                        state: data?.message ? { message: data.message } : undefined,
+                    });
+                }
+            } catch {
+                // Ignore transient network errors so offline dev is not disrupted
+            }
+        };
+
+        verifySession();
+        window.addEventListener("focus", verifySession);
+
+        return () => {
+            isMounted = false;
+            window.removeEventListener("focus", verifySession);
+        };
+    }, [authState.loggedIn, authState.user?.role, dispatch, navigate]);
 
     // Click-outside & Escape key se dropdown band karne ke liye
     useEffect(() => {

@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import { FiGrid, FiPackage, FiX } from "react-icons/fi";
+import { FiGrid, FiPackage, FiShoppingBag, FiUsers, FiX } from "react-icons/fi";
 
 // Admin Sidebar menu — Dashboard aur Products (My Profile top-right dropdown se open hota hai)
 const menuItems = [
@@ -9,9 +9,19 @@ const menuItems = [
         icon: <FiGrid size={19} />,
     },
     {
-        name: "Products",
+        name: "Manage Products",
         path: "/admin/products",
         icon: <FiPackage size={19} />,
+    },
+    {
+        name: "Manage Users",
+        path: "/admin/users",
+        icon: <FiUsers size={19} />,
+    },
+    {
+        name: "Manage Orders",
+        path: "/admin/orders",
+        icon: <FiShoppingBag size={19} />,
     },
 ];
 

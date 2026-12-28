@@ -36,7 +36,13 @@ router.post("/register", async (req, res) => {
 
         res.status(201).json({
             message: "Registration Successful",
-            user: { id: user._id, name: user.name, email: user.email, role: user.role },
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                role: user.role,
+                isActive: user.isActive !== false,
+            },
         });
     } catch (err) {
         res.status(500).json({ message: "Server error", error: err.message });
@@ -64,6 +70,12 @@ router.post("/login", async (req, res) => {
             return res.status(401).json({ message: "Password is Wrong" });
         }
 
+        if (user.isActive === false) {
+            return res.status(403).json({
+                message: "Your account has been deactivated by admin. Please contact support.",
+            });
+        }
+
         // JWT payload me id ke saath role bhi store karte hain taaki fast RBAC checks ho sakein
         const token = jwt.sign(
             { id: user._id, role: user.role },
@@ -74,7 +86,13 @@ router.post("/login", async (req, res) => {
         res.status(200).json({
             message: "Login Successful",
             token,
-            user: { id: user._id, name: user.name, email: user.email, role: user.role },
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                role: user.role,
+                isActive: user.isActive !== false,
+            },
         });
     } catch (err) {
         res.status(500).json({ message: "Server error", error: err.message });
@@ -97,6 +115,7 @@ router.get("/profile", protect, async (req, res) => {
                 email: user.email,
                 createdAt: user.createdAt,
                 role: user.role,
+                isActive: user.isActive !== false,
             },
         });
     } catch (err) {
@@ -107,13 +126,17 @@ router.get("/profile", protect, async (req, res) => {
 // Admin-only stats route (RBAC protected: pehle protect, phir authorizeRoles("admin"))
 router.get("/admin/stats", protect, authorizeRoles("admin"), async (req, res) => {
     try {
-        const [totalCustomers, totalAdmins] = await Promise.all([
+        const [totalCustomers, activeCustomers, inactiveCustomers, totalAdmins] = await Promise.all([
             User.countDocuments({ role: "user" }),
+            User.countDocuments({ role: "user", isActive: { $ne: false } }),
+            User.countDocuments({ role: "user", isActive: false }),
             User.countDocuments({ role: "admin" }),
         ]);
 
         res.status(200).json({
             totalCustomers,
+            activeCustomers,
+            inactiveCustomers,
             totalAdmins,
             totalUsers: totalCustomers + totalAdmins,
         });

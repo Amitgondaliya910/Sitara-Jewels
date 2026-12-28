@@ -18,18 +18,17 @@ const protect = async (req, res, next) => {
     try {
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-        // Naye tokens me role directly payload me hota hai.
-        // Purane tokens ke liye (jisme role nahi tha) DB se role fetch karke fallback rakha hai.
-        let role = decoded.role;
-        if (!role) {
-            const dbUser = await User.findById(decoded.id).select("role");
-            if (!dbUser) {
-                return res.status(401).json({ message: "User not found. Please login again." });
-            }
-            role = dbUser.role;
+        const dbUser = await User.findById(decoded.id).select("role isActive");
+        if (!dbUser) {
+            return res.status(401).json({ message: "Account no longer exists. Please login again." });
+        }
+        if (dbUser.isActive === false) {
+            return res.status(401).json({
+                message: "Your account has been deactivated by admin. Please contact support."
+            });
         }
 
-        req.user = { id: decoded.id, role };
+        req.user = { id: String(dbUser._id), role: dbUser.role };
         next();
     } catch {
         return res.status(401).json({ message: "Session is expired, Login again!" });

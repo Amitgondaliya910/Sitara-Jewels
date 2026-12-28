@@ -22,6 +22,11 @@ import Profile from "./pages/Profile";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminProfile from "./pages/admin/AdminProfile";
 import AdminProducts from "./pages/admin/AdminProducts";
+import AdminProductDetails from "./pages/admin/AdminProductDetails";
+import AdminUsers from "./pages/admin/AdminUsers";
+import UserDetails from "./pages/admin/UserDetails";
+import AdminOrders from "./pages/admin/AdminOrders";
+import OrderDetails from "./pages/admin/OrderDetails";
 
 import "./style.css";
 import "./index.css";
@@ -62,6 +67,11 @@ function App() {
                     <Route path="dashboard" element={<AdminDashboard />} />
                     <Route path="profile" element={<AdminProfile />} />
                     <Route path="products" element={<AdminProducts />} />
+                    <Route path="product/:id" element={<AdminProductDetails />} />
+                    <Route path="users" element={<AdminUsers />} />
+                    <Route path="users/:id" element={<UserDetails />} />
+                    <Route path="orders" element={<AdminOrders />} />
+                    <Route path="orders/:id" element={<OrderDetails />} />
                 </Route>
             </Route>
 

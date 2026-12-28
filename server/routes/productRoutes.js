@@ -16,7 +16,7 @@ const router = express.Router();
 router.get("/", getProducts);
 router.get("/:id", getSingleProducts);  //when customer see specifically products
 
-router.post("/", upload.single("image"), createProduct);
+router.post("/", upload.single("image"), createProduct);    
 router.put("/:id", upload.single("image"), updateProduct);
 
 router.delete("/:id", deleteProduct);

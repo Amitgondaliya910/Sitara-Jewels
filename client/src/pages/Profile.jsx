@@ -31,7 +31,10 @@ function Profile() {
                 if (res.status === 401) {
                     clearAuthSession();
                     dispatch(clearCart());
-                    navigate("/login", { replace: true });
+                    navigate("/login", {
+                        replace: true,
+                        state: data?.message ? { message: data.message } : undefined,
+                    });
                     return;
                 }
 
