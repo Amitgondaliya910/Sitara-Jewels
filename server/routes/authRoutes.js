@@ -3,11 +3,13 @@ import bcrypt from "bcryptjs";
 import User from "../models/User.js";
 import jwt from "jsonwebtoken";
 import { protect, authorizeRoles } from "../middleware/authMiddleware.js";
+import validate from "../middleware/validate.js";
+import { registerSchema, loginSchema } from "../validators/authValidation.js";
 
 const router = express.Router();
 
 // Register route (Public -> creates Customer account)
-router.post("/register", async (req, res) => {
+router.post("/register", validate(registerSchema), async (req, res) => {
     try {
         const { name, email, password } = req.body;
 
@@ -50,7 +52,7 @@ router.post("/register", async (req, res) => {
 });
 
 // Login route (Public -> returns JWT token + user details including role)
-router.post("/login", async (req, res) => {
+router.post("/login", validate(loginSchema), async (req, res) => {
     try {
         const { email, password } = req.body;
 

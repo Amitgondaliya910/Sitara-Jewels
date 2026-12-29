@@ -15,6 +15,8 @@ import {
     removeFromCart,
 } from "../store/cartSlice";
 import { clearAuthSession, getToken, getUser } from "../utils/auth";
+import { checkoutSchema } from "../validations/orderSchema";
+import { extractYupErrors } from "../utils/validation";
 
 const API_BASE = (
     import.meta.env.VITE_API_URL || "http://localhost:5000"
@@ -39,6 +41,7 @@ function Cart() {
     });
     const [paymentMethod, setPaymentMethod] = useState("COD");
     const [submitting, setSubmitting] = useState(false);
+    const [fieldErrors, setFieldErrors] = useState({});
     const [error, setError] = useState("");
     const [placedOrder, setPlacedOrder] = useState(null);
 
@@ -51,11 +54,27 @@ function Cart() {
     const handleShippingChange = (event) => {
         const { name, value } = event.target;
         setShipping((prev) => ({ ...prev, [name]: value }));
+        if (fieldErrors[name]) {
+            setFieldErrors((prev) => ({ ...prev, [name]: "" }));
+        }
     };
 
     const handlePlaceOrder = async (event) => {
         event.preventDefault();
         setError("");
+        setFieldErrors({});
+
+        // Step 1: Yup validation FIRST (no HTML validation)
+        let validated;
+        try {
+            validated = await checkoutSchema.validate(
+                { ...shipping, paymentMethod },
+                { abortEarly: false }
+            );
+        } catch (validationErr) {
+            setFieldErrors(extractYupErrors(validationErr));
+            return;
+        }
 
         const token = getToken();
         if (!token) {
@@ -79,8 +98,14 @@ function Cart() {
                         product: item.id || item._id,
                         quantity: item.quantity,
                     })),
-                    shippingAddress: shipping,
-                    paymentMethod,
+                    shippingAddress: {
+                        fullName: validated.fullName,
+                        phone: validated.phone,
+                        address: validated.address,
+                        city: validated.city,
+                        pincode: validated.pincode,
+                    },
+                    paymentMethod: validated.paymentMethod,
                 }),
             });
 
@@ -97,6 +122,31 @@ function Cart() {
             }
 
             if (!response.ok) {
+                if (data.fieldErrors && Object.keys(data.fieldErrors).length > 0) {
+                    const shippingFields = new Set([
+                        "fullName",
+                        "phone",
+                        "address",
+                        "city",
+                        "pincode",
+                    ]);
+                    const mapped = {};
+                    let hasNonShippingError = false;
+                    for (const [key, msg] of Object.entries(data.fieldErrors)) {
+                        const field = key.replace(/^shippingAddress\./, "");
+                        if (shippingFields.has(field)) {
+                            mapped[field] = msg;
+                        } else {
+                            hasNonShippingError = true;
+                        }
+                    }
+                    if (Object.keys(mapped).length > 0) {
+                        setFieldErrors(mapped);
+                    }
+                    if (!hasNonShippingError) {
+                        return;
+                    }
+                }
                 throw new Error(data.message || "Could not place your order.");
             }
 
@@ -165,10 +215,10 @@ function Cart() {
                             Continue Shopping
                         </Link>
                         <Link
-                            to="/profile"
-                            className="no-underline rounded-xl border border-neutral-700 bg-neutral-800 px-6 py-2.5 text-sm font-medium text-white transition hover:bg-neutral-700"
+                            to="/my-orders"
+                            className="no-underline rounded-xl border border-amber-500/35 bg-neutral-800 px-6 py-2.5 text-sm font-medium text-amber-300 transition hover:bg-neutral-700"
                         >
-                            My Profile
+                            Track My Orders
                         </Link>
                     </div>
                 </div>
@@ -295,6 +345,7 @@ function Cart() {
             {showCheckout && (
                 <form
                     onSubmit={handlePlaceOrder}
+                    noValidate
                     className="mt-6 rounded-2xl border border-amber-500/30 bg-neutral-900 p-6 shadow-xl sm:p-7"
                 >
                     <div className="mb-5 flex items-center gap-2.5 text-amber-400">
@@ -319,22 +370,27 @@ function Cart() {
                                 value={shipping.fullName}
                                 onChange={handleShippingChange}
                                 placeholder="Enter full name"
-                                required
-                                className={inputClass}
+                                className={`${inputClass} ${fieldErrors.fullName ? "border-rose-500 focus:border-rose-400 focus:ring-rose-400/40" : ""}`}
                             />
+                            {fieldErrors.fullName && (
+                                <span className="text-xs text-rose-400">{fieldErrors.fullName}</span>
+                            )}
                         </label>
 
                         <label className="flex flex-col gap-1.5">
                             <span className="text-sm text-neutral-300">Phone Number *</span>
                             <input
-                                type="tel"
+                                type="text"
+                                inputMode="numeric"
                                 name="phone"
                                 value={shipping.phone}
                                 onChange={handleShippingChange}
-                                placeholder="Enter phone number"
-                                required
-                                className={inputClass}
+                                placeholder="Enter 10-digit phone number"
+                                className={`${inputClass} ${fieldErrors.phone ? "border-rose-500 focus:border-rose-400 focus:ring-rose-400/40" : ""}`}
                             />
+                            {fieldErrors.phone && (
+                                <span className="text-xs text-rose-400">{fieldErrors.phone}</span>
+                            )}
                         </label>
 
                         <label className="flex flex-col gap-1.5 sm:col-span-2">
@@ -345,9 +401,11 @@ function Cart() {
                                 value={shipping.address}
                                 onChange={handleShippingChange}
                                 placeholder="House no, street, area, landmark"
-                                required
-                                className={`${inputClass} resize-none`}
+                                className={`${inputClass} resize-none ${fieldErrors.address ? "border-rose-500 focus:border-rose-400 focus:ring-rose-400/40" : ""}`}
                             />
+                            {fieldErrors.address && (
+                                <span className="text-xs text-rose-400">{fieldErrors.address}</span>
+                            )}
                         </label>
 
                         <label className="flex flex-col gap-1.5">
@@ -358,22 +416,27 @@ function Cart() {
                                 value={shipping.city}
                                 onChange={handleShippingChange}
                                 placeholder="Enter city"
-                                required
-                                className={inputClass}
+                                className={`${inputClass} ${fieldErrors.city ? "border-rose-500 focus:border-rose-400 focus:ring-rose-400/40" : ""}`}
                             />
+                            {fieldErrors.city && (
+                                <span className="text-xs text-rose-400">{fieldErrors.city}</span>
+                            )}
                         </label>
 
                         <label className="flex flex-col gap-1.5">
                             <span className="text-sm text-neutral-300">Pincode *</span>
                             <input
                                 type="text"
+                                inputMode="numeric"
                                 name="pincode"
                                 value={shipping.pincode}
                                 onChange={handleShippingChange}
-                                placeholder="Enter pincode"
-                                required
-                                className={inputClass}
+                                placeholder="Enter 6-digit pincode"
+                                className={`${inputClass} ${fieldErrors.pincode ? "border-rose-500 focus:border-rose-400 focus:ring-rose-400/40" : ""}`}
                             />
+                            {fieldErrors.pincode && (
+                                <span className="text-xs text-rose-400">{fieldErrors.pincode}</span>
+                            )}
                         </label>
                     </div>
 

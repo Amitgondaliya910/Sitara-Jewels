@@ -18,6 +18,8 @@ import {
     getUniqueCategories,
     normalizeCategoryKey,
 } from "../../utils/category";
+import getProductSchema from "../../validations/productSchema";
+import { extractYupErrors } from "../../utils/validation";
 
 const API_BASE = (
     import.meta.env.VITE_API_URL || "http://localhost:5000"
@@ -44,6 +46,7 @@ function AdminProducts() {
 
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [fieldErrors, setFieldErrors] = useState({});
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
 
@@ -160,6 +163,9 @@ function AdminProducts() {
             ...previous,
             [name]: value,
         }));
+        if (fieldErrors[name]) {
+            setFieldErrors((prev) => ({ ...prev, [name]: "" }));
+        }
     };
 
     const handleImageChange = (e) => {
@@ -168,6 +174,9 @@ function AdminProducts() {
             ...previous,
             image: file,
         }));
+        if (fieldErrors.image) {
+            setFieldErrors((prev) => ({ ...prev, image: "" }));
+        }
     };
 
     const existingCategories =
@@ -176,21 +185,37 @@ function AdminProducts() {
     // CREATE + UPDATE product using multipart/form-data for Multer.
     const handleSubmit = async (e) => {
         e.preventDefault();
+        setMessage("");
+        setError("");
+        setFieldErrors({});
+
+        // Step 1: YUP VALIDATION FIRST (no HTML validation)
+        let validatedData;
+        try {
+            validatedData = await getProductSchema(
+                Boolean(editingId)
+            ).validate(formData, {
+                abortEarly: false
+            });
+        } catch (validationError) {
+            setFieldErrors(extractYupErrors(validationError));
+            return;
+        }
 
         try {
             setSaving(true);
-            setMessage("");
-            setError("");
 
+            // FORMDATA
             const payload = new FormData();
-            payload.append("name", formData.name.trim());
-            payload.append("description", formData.description);
-            payload.append("price", formData.price);
-            payload.append("category", formData.category.trim());
-            payload.append("stock", formData.stock || 0);
 
-            if (formData.image) {
-                payload.append("image", formData.image);
+            payload.append("name", validatedData.name);
+            payload.append("description", validatedData.description || "");
+            payload.append("price", validatedData.price);
+            payload.append("category", validatedData.category);
+            payload.append("stock", validatedData.stock);
+            
+            if (validatedData.image) {
+                payload.append("image", validatedData.image);
             }
 
             const url = editingId ? `${API_URL}/${editingId}` : API_URL;
@@ -204,11 +229,16 @@ function AdminProducts() {
             const data = await response.json();
 
             if (!response.ok) {
+                if (data.fieldErrors && Object.keys(data.fieldErrors).length > 0) {
+                    setFieldErrors(data.fieldErrors);
+                    return;
+                }
                 throw new Error(data.message || "Product operation failed");
             }
 
             setMessage(data.message || (editingId ? "Product updated successfully" : "Product added successfully"));
             setFormData(initialForm);
+            setFieldErrors({});
             setEditingId(null);
             if (imageInputRef.current) imageInputRef.current.value = "";
 
@@ -241,12 +271,14 @@ function AdminProducts() {
         });
         setMessage("");
         setError("");
+        setFieldErrors({});
         window.scrollTo({ top: 0, behavior: "smooth" });
     };
 
     const handleCancel = () => {
         setEditingId(null);
         setFormData(initialForm);
+        setFieldErrors({});
         if (imageInputRef.current) imageInputRef.current.value = "";
         setMessage("");
         setError("");
@@ -364,7 +396,7 @@ function AdminProducts() {
                     )}
                 </div>
 
-                <form onSubmit={handleSubmit}>
+                <form onSubmit={handleSubmit} noValidate>
                     <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                         <div>
                             <label className="mb-2 block text-sm text-neutral-300">Product Name *</label>
@@ -374,23 +406,27 @@ function AdminProducts() {
                                 value={formData.name}
                                 onChange={handleChange}
                                 placeholder="Enter product name"
-                                required
-                                className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-4 py-3 text-white outline-none transition placeholder:text-neutral-600 focus:border-amber-500"
+                                className={`w-full rounded-lg border bg-neutral-950 px-4 py-3 text-white outline-none transition placeholder:text-neutral-600 focus:border-amber-500 ${fieldErrors.name ? "border-rose-500 focus:border-rose-400" : "border-neutral-700"}`}
                             />
+                            {fieldErrors.name && (
+                                <p className="mt-1 text-xs text-rose-400">{fieldErrors.name}</p>
+                            )}
                         </div>
 
                         <div>
                             <label className="mb-2 block text-sm text-neutral-300">Price (₹) *</label>
                             <input
-                                type="number"
+                                type="text"
+                                inputMode="decimal"
                                 name="price"
                                 value={formData.price}
                                 onChange={handleChange}
                                 placeholder="Enter price"
-                                min="0"
-                                required
-                                className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-4 py-3 text-white outline-none transition placeholder:text-neutral-600 focus:border-amber-500"
+                                className={`w-full rounded-lg border bg-neutral-950 px-4 py-3 text-white outline-none transition placeholder:text-neutral-600 focus:border-amber-500 ${fieldErrors.price ? "border-rose-500 focus:border-rose-400" : "border-neutral-700"}`}
                             />
+                            {fieldErrors.price && (
+                                <p className="mt-1 text-xs text-rose-400">{fieldErrors.price}</p>
+                            )}
                         </div>
 
                         <div>
@@ -402,9 +438,11 @@ function AdminProducts() {
                                 value={formData.category}
                                 onChange={handleChange}
                                 placeholder="e.g. Rings, Necklaces"
-                                required
-                                className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-4 py-3 text-white outline-none transition placeholder:text-neutral-600 focus:border-amber-500"
+                                className={`w-full rounded-lg border bg-neutral-950 px-4 py-3 text-white outline-none transition placeholder:text-neutral-600 focus:border-amber-500 ${fieldErrors.category ? "border-rose-500 focus:border-rose-400" : "border-neutral-700"}`}
                             />
+                            {fieldErrors.category && (
+                                <p className="mt-1 text-xs text-rose-400">{fieldErrors.category}</p>
+                            )}
                             <datalist id="existing-categories">
                                 {existingCategories.map((category) => (
                                     <option key={category} value={category} />
@@ -420,12 +458,18 @@ function AdminProducts() {
                                             <button
                                                 key={category}
                                                 type="button"
-                                                onClick={() =>
+                                                onClick={() => {
                                                     setFormData((previous) => ({
                                                         ...previous,
                                                         category,
-                                                    }))
-                                                }
+                                                    }));
+                                                    if (fieldErrors.category) {
+                                                        setFieldErrors((prev) => ({
+                                                            ...prev,
+                                                            category: "",
+                                                        }));
+                                                    }
+                                                }}
                                                 className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition ${
                                                     selected
                                                         ? "border-amber-500 bg-amber-500 text-neutral-950"
@@ -443,14 +487,17 @@ function AdminProducts() {
                         <div>
                             <label className="mb-2 block text-sm text-neutral-300">Stock</label>
                             <input
-                                type="number"
+                                type="text"
+                                inputMode="numeric"
                                 name="stock"
                                 value={formData.stock}
                                 onChange={handleChange}
                                 placeholder="Enter stock quantity"
-                                min="0"
-                                className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-4 py-3 text-white outline-none transition placeholder:text-neutral-600 focus:border-amber-500"
+                                className={`w-full rounded-lg border bg-neutral-950 px-4 py-3 text-white outline-none transition placeholder:text-neutral-600 focus:border-amber-500 ${fieldErrors.stock ? "border-rose-500 focus:border-rose-400" : "border-neutral-700"}`}
                             />
+                            {fieldErrors.stock && (
+                                <p className="mt-1 text-xs text-rose-400">{fieldErrors.stock}</p>
+                            )}
                         </div>
 
                         <div className="md:col-span-2">
@@ -468,7 +515,6 @@ function AdminProducts() {
                                     type="file"
                                     accept="image/*"
                                     hidden
-                                    required={!editingId}
                                     onChange={handleImageChange}
                                 />
                                 <span className="text-xs text-neutral-400">
@@ -476,6 +522,9 @@ function AdminProducts() {
                                 </span>
                                 <span className="text-xs text-neutral-600">Maximum size: 5 MB</span>
                             </div>
+                            {fieldErrors.image && (
+                                <p className="mt-1.5 text-xs text-rose-400">{fieldErrors.image}</p>
+                            )}
                             {editingId && (
                                 <p className="mt-2 text-xs text-neutral-500">
                                     Leave image unselected to keep the current product image.
@@ -491,8 +540,11 @@ function AdminProducts() {
                                 onChange={handleChange}
                                 placeholder="Enter product description"
                                 rows="4"
-                                className="w-full resize-none rounded-lg border border-neutral-700 bg-neutral-950 px-4 py-3 text-white outline-none transition placeholder:text-neutral-600 focus:border-amber-500"
+                                className={`w-full resize-none rounded-lg border bg-neutral-950 px-4 py-3 text-white outline-none transition placeholder:text-neutral-600 focus:border-amber-500 ${fieldErrors.description ? "border-rose-500 focus:border-rose-400" : "border-neutral-700"}`}
                             />
+                            {fieldErrors.description && (
+                                <p className="mt-1 text-xs text-rose-400">{fieldErrors.description}</p>
+                            )}
                         </div>
                     </div>
 

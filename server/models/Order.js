@@ -15,6 +15,21 @@ const orderItemSchema = new mongoose.Schema(
     { _id: false }
 );
 
+const statusHistorySchema = new mongoose.Schema(
+    {
+        status: {
+            type: String,
+            enum: ["Pending", "Confirmed", "Shipped", "Delivered", "Cancelled"],
+            required: true,
+        },
+        updatedAt: {
+            type: Date,
+            default: Date.now,
+        },
+    },
+    { _id: false }
+);
+
 const orderSchema = new mongoose.Schema(
     {
         user: {
@@ -51,6 +66,10 @@ const orderSchema = new mongoose.Schema(
             type: String,
             enum: ["Pending", "Confirmed", "Shipped", "Delivered", "Cancelled"],
             default: "Pending",
+        },
+        statusHistory: {
+            type: [statusHistorySchema],
+            default: [],
         },
     },
     { timestamps: true }

@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { NavLink, Link, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
-import { FiShoppingCart, FiUser, FiChevronDown, FiLogOut } from "react-icons/fi";
+import { FiShoppingCart, FiUser, FiChevronDown, FiLogOut, FiPackage } from "react-icons/fi";
 import {
     AUTH_CHANGE_EVENT,
     clearAuthSession,
@@ -162,8 +162,12 @@ const Navbar = () => {
                                 </NavLink>
                             </>
                         ) : (
-                            /* Customer View: Cart icon + Customer Profile Dropdown */
+                            /* Customer View: My Orders + Cart icon + Customer Profile Dropdown */
                             <>
+                                <NavLink to="/my-orders" className={navLinkClass}>
+                                    My Orders
+                                </NavLink>
+
                                 <Link
                                     to="/cart"
                                     aria-label="Go to cart"
@@ -214,6 +218,7 @@ const Navbar = () => {
                                                 <FiUser size={16} className="text-amber-400" />
                                                 <span>My Profile</span>
                                             </Link>
+                                            
                                             <div className="my-1 border-t border-neutral-800" />
                                             <button
                                                 type="button"

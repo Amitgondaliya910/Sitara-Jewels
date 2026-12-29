@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { useDispatch } from "react-redux";
-import { FiCalendar, FiLogOut, FiMail, FiUser } from "react-icons/fi";
+import { FiCalendar, FiLogOut, FiMail, FiPackage, FiUser } from "react-icons/fi";
 import { clearAuthSession, getToken } from "../utils/auth";
 import { clearCart } from "../store/cartSlice";
 
@@ -125,11 +125,10 @@ function Profile() {
                         </div>
                     </>
                 )}
-
                 <button
                     type="button"
                     onClick={handleLogout}
-                    className="w-full mt-7 flex items-center justify-center gap-2 border border-rose-500/40 text-rose-400 hover:bg-rose-500 hover:text-white font-semibold py-2.5 rounded-xl cursor-pointer transition-colors"
+                    className="w-full mt-3 flex items-center justify-center gap-2 border border-rose-500/40 text-rose-400 hover:bg-rose-500 hover:text-white font-semibold py-2.5 rounded-xl cursor-pointer transition-colors"
                 >
                     <FiLogOut size={17} />
                     <span>Logout</span>

@@ -14,6 +14,7 @@ import About from "./pages/About";
 import Contact from "./pages/Contact";
 import ProductDetails from "./pages/ProductDetails";
 import Cart from "./pages/Cart";
+import MyOrders from "./pages/MyOrders";
 import Register from "./pages/Register";
 import Login from "./pages/Login";
 import Profile from "./pages/Profile";
@@ -53,6 +54,7 @@ function App() {
                     {/* Customer-only routes (must be logged in as a Customer) */}
                     <Route element={<CustomerRoute />}>
                         <Route path="cart" element={<Cart />} />
+                        <Route path="my-orders" element={<MyOrders />} />
                         <Route path="profile" element={<Profile />} />
                     </Route>
                 </Route>

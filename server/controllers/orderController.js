@@ -103,6 +103,7 @@ export const createOrder = async (req, res) => {
             paymentMethod,
             totalAmount,
             status: "Pending",
+            statusHistory: [{ status: "Pending", updatedAt: new Date() }],
         });
 
         return res.status(201).json({
@@ -254,6 +255,22 @@ export const updateOrderStatus = async (req, res) => {
         const order = await Order.findById(req.params.id);
         if (!order) {
             return res.status(404).json({ message: "Order not found." });
+        }
+
+        if (order.status !== status) {
+            if (!Array.isArray(order.statusHistory)) {
+                order.statusHistory = [];
+            }
+            if (order.statusHistory.length === 0 && status !== "Pending") {
+                order.statusHistory.push({
+                    status: "Pending",
+                    updatedAt: order.createdAt || new Date(),
+                });
+            }
+            order.statusHistory.push({
+                status,
+                updatedAt: new Date(),
+            });
         }
 
         order.status = status;

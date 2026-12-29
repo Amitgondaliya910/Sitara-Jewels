@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
+import { registerSchema } from "../validations/authSchema";
+import { extractYupErrors } from "../utils/validation";
 
 const inputClass =
     "w-full bg-neutral-950 text-white placeholder-neutral-500 border border-neutral-700 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-amber-400 transition";
@@ -16,22 +18,32 @@ function Register() {
         password: "",
         confirmPassword: "",
     });
+    const [fieldErrors, setFieldErrors] = useState({});
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
 
     const handleChange = (e) => {
-        setForm({ ...form, [e.target.name]: e.target.value });
+        const { name, value } = e.target;
+        setForm({ ...form, [name]: value });
+        if (fieldErrors[name]) {
+            setFieldErrors((prev) => ({ ...prev, [name]: "" }));
+        }
     };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        setError("");
+        setFieldErrors({});
 
-        if (form.password !== form.confirmPassword) {
-            setError("Password and Confirm Password do not match.");
+        // Step 1: Yup validation FIRST
+        let validated;
+        try {
+            validated = await registerSchema.validate(form, { abortEarly: false });
+        } catch (validationErr) {
+            setFieldErrors(extractYupErrors(validationErr));
             return;
         }
 
-        setError("");
         setLoading(true);
 
         try {
@@ -39,15 +51,20 @@ function Register() {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    name: form.name,
-                    email: form.email,
-                    password: form.password,
+                    name: validated.name,
+                    email: validated.email,
+                    password: validated.password,
+                    confirmPassword: validated.confirmPassword,
                 }),
             });
 
             const data = await res.json();
 
             if (!res.ok) {
+                if (data.fieldErrors && Object.keys(data.fieldErrors).length > 0) {
+                    setFieldErrors(data.fieldErrors);
+                    return;
+                }
                 setError(data.message || "Registration failed. Try again.");
                 return;
             }
@@ -81,7 +98,7 @@ function Register() {
                     Join Sitara Jewels to start shopping
                 </p>
 
-                <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+                <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
                     <label className="flex flex-col">
                         <span className="text-sm font-medium text-neutral-200 mb-1.5">Name</span>
                         <input
@@ -89,23 +106,28 @@ function Register() {
                             name="name"
                             value={form.name}
                             onChange={handleChange}
-                            required
                             placeholder="Enter your name"
-                            className={inputClass}
+                            className={`${inputClass} ${fieldErrors.name ? "border-rose-500 focus:border-rose-400 focus:ring-rose-400" : ""}`}
                         />
+                        {fieldErrors.name && (
+                            <span className="mt-1 text-xs text-rose-400">{fieldErrors.name}</span>
+                        )}
                     </label>
 
                     <label className="flex flex-col">
                         <span className="text-sm font-medium text-neutral-200 mb-1.5">Email</span>
                         <input
-                            type="email"
+                            type="text"
+                            inputMode="email"
                             name="email"
                             value={form.email}
                             onChange={handleChange}
-                            required
                             placeholder="Enter Email"
-                            className={inputClass}
+                            className={`${inputClass} ${fieldErrors.email ? "border-rose-500 focus:border-rose-400 focus:ring-rose-400" : ""}`}
                         />
+                        {fieldErrors.email && (
+                            <span className="mt-1 text-xs text-rose-400">{fieldErrors.email}</span>
+                        )}
                     </label>
 
                     <label className="flex flex-col">
@@ -115,10 +137,12 @@ function Register() {
                             name="password"
                             value={form.password}
                             onChange={handleChange}
-                            required
                             placeholder="Enter Password"
-                            className={inputClass}
+                            className={`${inputClass} ${fieldErrors.password ? "border-rose-500 focus:border-rose-400 focus:ring-rose-400" : ""}`}
                         />
+                        {fieldErrors.password && (
+                            <span className="mt-1 text-xs text-rose-400">{fieldErrors.password}</span>
+                        )}
                     </label>
 
                     <label className="flex flex-col">
@@ -128,10 +152,12 @@ function Register() {
                             name="confirmPassword"
                             value={form.confirmPassword}
                             onChange={handleChange}
-                            required
                             placeholder="Enter Confirm Password"
-                            className={inputClass}
+                            className={`${inputClass} ${fieldErrors.confirmPassword ? "border-rose-500 focus:border-rose-400 focus:ring-rose-400" : ""}`}
                         />
+                        {fieldErrors.confirmPassword && (
+                            <span className="mt-1 text-xs text-rose-400">{fieldErrors.confirmPassword}</span>
+                        )}
                     </label>
 
                     {error && (
