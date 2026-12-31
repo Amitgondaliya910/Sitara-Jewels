@@ -39,3 +39,11 @@ export const registerSchema = yup.object({
         .required("Confirm password is required")
         .oneOf([yup.ref("password")], "Password and Confirm Password do not match"),
 });
+
+export const otpSchema = yup.object({
+    otp: yup
+        .string()
+        .trim()
+        .required("OTP is required")
+        .matches(/^\d{6}$/, "Please enter a valid 6-digit OTP"),
+});

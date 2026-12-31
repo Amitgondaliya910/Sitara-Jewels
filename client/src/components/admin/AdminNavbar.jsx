@@ -4,6 +4,9 @@ import { useDispatch } from "react-redux";
 import { FiChevronDown, FiLogOut, FiMenu, FiUser } from "react-icons/fi";
 import { clearAuthSession, getUser } from "../../utils/auth";
 import { clearCart } from "../../store/cartSlice";
+import { resetAdminProducts } from "../../store/adminProductsSlice";
+import { resetAdminUsers } from "../../store/adminUsersSlice";
+import { resetAdminOrders } from "../../store/adminOrdersSlice";
 
 function AdminNavbar({ onToggleSidebar }) {
     const navigate = useNavigate();
@@ -46,6 +49,9 @@ function AdminNavbar({ onToggleSidebar }) {
         // Session aur Redux cart dono clear karke login page par redirect karte hain
         clearAuthSession();
         dispatch(clearCart());
+        dispatch(resetAdminProducts());
+        dispatch(resetAdminUsers());
+        dispatch(resetAdminOrders());
         navigate("/login", { replace: true });
     };
 

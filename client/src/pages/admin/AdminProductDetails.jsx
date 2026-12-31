@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { Link, useParams } from "react-router-dom";
+import { useSelector } from "react-redux";
 import {
     FiArrowLeft,
     FiCalendar,
@@ -10,6 +11,7 @@ import {
     FiTag,
     FiBox,
 } from "react-icons/fi";
+import { selectCachedProductById } from "../../store/adminProductsSlice";
 
 const API_BASE = (
     import.meta.env.VITE_API_URL || "http://localhost:5000"
@@ -54,13 +56,22 @@ function InfoItem({ icon, label, value, mono = false }) {
 
 function AdminProductDetails() {
     const { id } = useParams();
-    const [product, setProduct] = useState(null);
-    const [loading, setLoading] = useState(true);
+    const cachedProduct = useSelector((state) =>
+        selectCachedProductById(state, id)
+    );
+    const [product, setProduct] = useState(() => cachedProduct);
+    const [loading, setLoading] = useState(() => !cachedProduct);
+    const [isRefreshing, setIsRefreshing] = useState(false);
     const [error, setError] = useState("");
+    const hasCachedRef = useRef(Boolean(cachedProduct));
 
-    const fetchProduct = useCallback(async (signal) => {
+    const fetchProduct = useCallback(async (signal, hasExisting = false) => {
         try {
-            setLoading(true);
+            if (hasExisting) {
+                setIsRefreshing(true);
+            } else {
+                setLoading(true);
+            }
             setError("");
 
             const response = await fetch(`${API_URL}/${id}`, {
@@ -73,24 +84,32 @@ function AdminProductDetails() {
             }
 
             setProduct(data.product || null);
+            hasCachedRef.current = Boolean(data.product);
             if (!data.product) {
                 setError("Product not found.");
             }
         } catch (fetchError) {
             if (fetchError.name !== "AbortError") {
-                setError(fetchError.message || "Unable to load product details");
-                setProduct(null);
+                if (!hasExisting) {
+                    setError(fetchError.message || "Unable to load product details");
+                    setProduct(null);
+                }
             }
         } finally {
             if (!signal?.aborted) {
                 setLoading(false);
+                setIsRefreshing(false);
             }
         }
     }, [id]);
 
     useEffect(() => {
         const controller = new AbortController();
-        fetchProduct(controller.signal);
+        Promise.resolve().then(() => {
+            if (!controller.signal.aborted) {
+                fetchProduct(controller.signal, hasCachedRef.current);
+            }
+        });
 
         return () => controller.abort();
     }, [fetchProduct]);
@@ -125,11 +144,11 @@ function AdminProductDetails() {
 
                 <button
                     type="button"
-                    onClick={() => fetchProduct()}
-                    disabled={loading}
-                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-neutral-700 bg-neutral-800 px-4 py-2.5 text-sm font-medium text-neutral-200 transition hover:border-amber-500/50 hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    onClick={() => fetchProduct(undefined, Boolean(product))}
+                    disabled={loading || isRefreshing}
+                    className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-neutral-700 bg-neutral-800 px-4 py-2.5 text-sm font-medium text-neutral-200 transition hover:border-amber-500/50 hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                    <FiRefreshCw className={loading ? "animate-spin" : ""} />
+                    <FiRefreshCw className={loading || isRefreshing ? "animate-spin" : ""} />
                     Refresh
                 </button>
             </div>

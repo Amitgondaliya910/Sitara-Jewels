@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { Link, useNavigate } from "react-router-dom";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import {
     FiCheckCircle,
     FiClipboard,
@@ -12,13 +12,17 @@ import {
     FiTruck,
     FiX,
 } from "react-icons/fi";
-import { clearAuthSession, getToken } from "../../utils/auth";
+import { clearAuthSession } from "../../utils/auth";
 import { clearCart } from "../../store/cartSlice";
+import { resetAdminProducts } from "../../store/adminProductsSlice";
+import { resetAdminUsers } from "../../store/adminUsersSlice";
+import {
+    buildOrdersQueryKey,
+    fetchAdminOrders,
+    resetAdminOrders,
+    updateAdminOrderStatus,
+} from "../../store/adminOrdersSlice";
 
-const API_BASE = (
-    import.meta.env.VITE_API_URL || "http://localhost:5000"
-).replace(/\/$/, "");
-const API_URL = `${API_BASE}/api/orders`;
 const PAGE_SIZE = 10;
 
 const ORDER_STATUSES = [
@@ -53,28 +57,48 @@ function AdminOrders() {
     const navigate = useNavigate();
     const dispatch = useDispatch();
 
-    const [orders, setOrders] = useState([]);
-    const [summary, setSummary] = useState({
-        total: 0,
-        pending: 0,
-        shipped: 0,
-        delivered: 0,
-    });
     const [searchInput, setSearchInput] = useState("");
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("All");
     const [page, setPage] = useState(1);
-    const [totalPages, setTotalPages] = useState(1);
-    const [totalOrders, setTotalOrders] = useState(0);
-    const [loading, setLoading] = useState(true);
-    const [updatingId, setUpdatingId] = useState(null);
     const [message, setMessage] = useState("");
-    const [error, setError] = useState("");
+    const [actionError, setActionError] = useState("");
+
+    const {
+        cache,
+        summary,
+        hasSummary,
+        inFlightKey,
+        loading,
+        isRefreshing,
+        updatingId,
+        error: reduxError,
+    } = useSelector((state) => state.adminOrders);
+
+    const queryKey = buildOrdersQueryKey({
+        page,
+        limit: PAGE_SIZE,
+        search,
+        status: statusFilter,
+    });
+    const cachedEntry = cache[queryKey];
+    const hasCachedData = Boolean(cachedEntry);
+    const orders = cachedEntry?.items ?? [];
+    const totalOrders = cachedEntry?.totalOrders ?? 0;
+    const totalPages = cachedEntry?.totalPages ?? 1;
+
+    const isInitialLoading =
+        !hasCachedData && (loading || inFlightKey === queryKey);
+    const isBusy = isInitialLoading || isRefreshing;
+    const error = actionError || reduxError;
 
     const handleUnauthorized = useCallback(
         (msg) => {
             clearAuthSession();
             dispatch(clearCart());
+            dispatch(resetAdminProducts());
+            dispatch(resetAdminUsers());
+            dispatch(resetAdminOrders());
             navigate("/login", {
                 replace: true,
                 state: msg ? { message: msg } : undefined,
@@ -83,58 +107,37 @@ function AdminOrders() {
         [dispatch, navigate]
     );
 
-    const fetchOrders = useCallback(async () => {
-        try {
-            setLoading(true);
-            setError("");
-
-            const params = new URLSearchParams({
-                page: String(page),
-                limit: String(PAGE_SIZE),
+    const loadOrders = useCallback(
+        (force = false) => {
+            return dispatch(
+                fetchAdminOrders({
+                    page,
+                    limit: PAGE_SIZE,
+                    search,
+                    status: statusFilter,
+                    force,
+                })
+            ).then((action) => {
+                if (
+                    fetchAdminOrders.rejected.match(action) &&
+                    action.payload?.status === 401
+                ) {
+                    handleUnauthorized(action.payload.message);
+                }
             });
-            if (search) params.set("search", search);
-            if (statusFilter !== "All") params.set("status", statusFilter);
-
-            const token = getToken();
-            const response = await fetch(`${API_URL}?${params.toString()}`, {
-                headers: token ? { Authorization: `Bearer ${token}` } : {},
-            });
-
-            const data = await response.json();
-
-            if (response.status === 401) {
-                handleUnauthorized(data.message);
-                return;
-            }
-            if (!response.ok) {
-                throw new Error(data.message || "Could not load orders.");
-            }
-
-            setOrders(Array.isArray(data.orders) ? data.orders : []);
-            setTotalOrders(Number(data.totalOrders ?? 0));
-            setTotalPages(Math.max(1, Number(data.totalPages) || 1));
-            setSummary({
-                total: Number(data.summary?.total ?? 0),
-                pending: Number(data.summary?.pending ?? 0),
-                shipped: Number(data.summary?.shipped ?? 0),
-                delivered: Number(data.summary?.delivered ?? 0),
-            });
-        } catch (err) {
-            setError(err.message || "Something went wrong while loading orders.");
-        } finally {
-            setLoading(false);
-        }
-    }, [handleUnauthorized, page, search, statusFilter]);
+        },
+        [dispatch, handleUnauthorized, page, search, statusFilter]
+    );
 
     useEffect(() => {
         let active = true;
-        Promise.resolve().then(() => {
-            if (active) fetchOrders();
-        });
+        if (active) {
+            loadOrders(false);
+        }
         return () => {
             active = false;
         };
-    }, [fetchOrders]);
+    }, [loadOrders]);
 
     const handleSearch = (event) => {
         event.preventDefault();
@@ -151,36 +154,21 @@ function AdminOrders() {
 
     const handleStatusChange = async (orderId, newStatus) => {
         try {
-            setUpdatingId(orderId);
-            setError("");
+            setActionError("");
             setMessage("");
 
-            const token = getToken();
-            const response = await fetch(`${API_URL}/${orderId}/status`, {
-                method: "PATCH",
-                headers: {
-                    "Content-Type": "application/json",
-                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                },
-                body: JSON.stringify({ status: newStatus }),
-            });
+            const result = await dispatch(
+                updateAdminOrderStatus({ id: orderId, status: newStatus })
+            ).unwrap();
 
-            const data = await response.json();
-
-            if (response.status === 401) {
-                handleUnauthorized(data.message);
+            setMessage(result.message || "Order status updated successfully.");
+            await loadOrders(true);
+        } catch (err) {
+            if (err?.status === 401) {
+                handleUnauthorized(err.message);
                 return;
             }
-            if (!response.ok) {
-                throw new Error(data.message || "Could not update order status.");
-            }
-
-            setMessage(data.message || "Order status updated successfully.");
-            await fetchOrders();
-        } catch (err) {
-            setError(err.message || "Unable to update order status.");
-        } finally {
-            setUpdatingId(null);
+            setActionError(err?.message || "Unable to update order status.");
         }
     };
 
@@ -230,11 +218,14 @@ function AdminOrders() {
                 </div>
                 <button
                     type="button"
-                    onClick={fetchOrders}
-                    disabled={loading}
+                    onClick={() => {
+                        setActionError("");
+                        loadOrders(true);
+                    }}
+                    disabled={isBusy}
                     className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-neutral-800 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-neutral-700 disabled:opacity-50"
                 >
-                    <FiRefreshCw className={loading ? "animate-spin" : ""} /> Refresh
+                    <FiRefreshCw className={isBusy ? "animate-spin" : ""} /> Refresh
                 </button>
             </div>
 
@@ -254,7 +245,7 @@ function AdminOrders() {
                                     {card.label}
                                 </p>
                                 <p className={`mt-0.5 text-2xl font-bold ${card.valueClass}`}>
-                                    {loading ? "…" : card.value}
+                                    {!hasSummary && isInitialLoading ? "…" : card.value}
                                 </p>
                             </div>
                         </div>
@@ -336,7 +327,7 @@ function AdminOrders() {
                     <span>{error}</span>
                     <button
                         type="button"
-                        onClick={() => setError("")}
+                        onClick={() => setActionError("")}
                         aria-label="Dismiss error"
                         className="cursor-pointer rounded p-1 hover:bg-rose-500/20"
                     >
@@ -346,7 +337,15 @@ function AdminOrders() {
             )}
 
             <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-xl font-semibold">Order List</h2>
+                <div className="flex items-center gap-2.5">
+                    <h2 className="text-xl font-semibold">Order List</h2>
+                    {isRefreshing && hasCachedData && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">
+                            <FiRefreshCw size={11} className="animate-spin" />
+                            Updating...
+                        </span>
+                    )}
+                </div>
                 <span className="text-sm text-neutral-400">
                     Page {page} of {totalPages}
                 </span>
@@ -366,7 +365,7 @@ function AdminOrders() {
                         </tr>
                     </thead>
                     <tbody>
-                        {loading ? (
+                        {isInitialLoading ? (
                             <tr>
                                 <td colSpan="7" className="px-5 py-10 text-center text-neutral-400">
                                     Loading orders...
@@ -468,7 +467,7 @@ function AdminOrders() {
                 <div className="flex items-center gap-2">
                     <button
                         type="button"
-                        disabled={page <= 1 || loading}
+                        disabled={page <= 1 || isInitialLoading}
                         onClick={() => setPage((current) => Math.max(1, current - 1))}
                         className="cursor-pointer rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-2 text-sm text-neutral-200 transition hover:border-amber-500/50 disabled:cursor-not-allowed disabled:opacity-40"
                     >
@@ -479,7 +478,7 @@ function AdminOrders() {
                     </span>
                     <button
                         type="button"
-                        disabled={page >= totalPages || loading}
+                        disabled={page >= totalPages || isInitialLoading}
                         onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
                         className="cursor-pointer rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-2 text-sm text-neutral-200 transition hover:border-amber-500/50 disabled:cursor-not-allowed disabled:opacity-40"
                     >

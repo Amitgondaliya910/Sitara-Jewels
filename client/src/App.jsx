@@ -23,6 +23,7 @@ import Profile from "./pages/Profile";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminProfile from "./pages/admin/AdminProfile";
 import AdminProducts from "./pages/admin/AdminProducts";
+import AdminProductForm from "./pages/admin/AdminProductForm";
 import AdminProductDetails from "./pages/admin/AdminProductDetails";
 import AdminUsers from "./pages/admin/AdminUsers";
 import UserDetails from "./pages/admin/UserDetails";
@@ -69,6 +70,8 @@ function App() {
                     <Route path="dashboard" element={<AdminDashboard />} />
                     <Route path="profile" element={<AdminProfile />} />
                     <Route path="products" element={<AdminProducts />} />
+                    <Route path="products/add" element={<AdminProductForm />} />
+                    <Route path="products/edit/:id" element={<AdminProductForm />} />
                     <Route path="product/:id" element={<AdminProductDetails />} />
                     <Route path="users" element={<AdminUsers />} />
                     <Route path="users/:id" element={<UserDetails />} />

@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import {
     FiArrowRight,
     FiPackage,
@@ -11,103 +11,82 @@ import {
 } from "react-icons/fi";
 import { clearAuthSession, getToken, getUser } from "../../utils/auth";
 import { clearCart } from "../../store/cartSlice";
-import { getUniqueCategories } from "../../utils/category";
+import {
+    fetchAdminProducts,
+    resetAdminProducts,
+} from "../../store/adminProductsSlice";
+import {
+    fetchAdminCustomerStats,
+    resetAdminUsers,
+} from "../../store/adminUsersSlice";
+import { resetAdminOrders } from "../../store/adminOrdersSlice";
 
 function AdminDashboard() {
     const navigate = useNavigate();
     const dispatch = useDispatch();
     const user = getUser() || {};
 
-    // Live customer count backend ke admin-only route (/api/auth/admin/stats) se aata hai
-    const [customerCount, setCustomerCount] = useState(null);
+    const {
+        totalCatalogueProducts,
+        categories,
+        loading: productLoading,
+    } = useSelector((state) => state.adminProducts);
 
-    const [products, setProducts] = useState([]);
-    const [productLoading, setProductLoading] = useState(true);
+    const { dashboardCustomerCount: customerCount } = useSelector(
+        (state) => state.adminUsers
+    );
 
-    
     useEffect(() => {
         const token = getToken();
-        if (!token) return;
+        if (!token) return undefined;
 
-        let isMounted = true;
-
-        fetch(`${import.meta.env.VITE_API_URL}/api/auth/admin/stats`, {
-            headers: { Authorization: `Bearer ${token}` },
-        })
-            .then(async (res) => {
-                // Token expire ya invalid ho to session aur cart clear karke login par bhejo
-                if (res.status === 401) {
-                    clearAuthSession();
-                    dispatch(clearCart());
-                    navigate("/login", { replace: true });
-                    return;
-                }
-
-                if (!res.ok) return;
-
-                const data = await res.json();
-                if (isMounted) {
-                    setCustomerCount(data.totalCustomers);
-                }
-            })
-            .catch(() => {
-                // Server offline ho to dashboard gracefully "—" dikhaye
-            });
+        let active = true;
+        dispatch(fetchAdminCustomerStats()).then((action) => {
+            if (
+                active &&
+                fetchAdminCustomerStats.rejected.match(action) &&
+                action.payload?.status === 401
+            ) {
+                clearAuthSession();
+                dispatch(clearCart());
+                dispatch(resetAdminProducts());
+                dispatch(resetAdminUsers());
+                dispatch(resetAdminOrders());
+                navigate("/login", { replace: true });
+            }
+        });
 
         return () => {
-            isMounted = false;
+            active = false;
         };
     }, [dispatch, navigate]);
 
-        useEffect(() => {
+    useEffect(() => {
+        // Pre-warm / reuse the global Manage Products cache (page 1, limit 10).
+        dispatch(fetchAdminProducts({ page: 1, limit: 10 }));
+    }, [dispatch]);
 
-            let isMounted = true;
-            const fetchProducts = async () => {
-            try {
-                const response = await fetch(
-                    `${import.meta.env.VITE_API_URL}/api/products`
-                );
+    const hasProductStats = totalCatalogueProducts !== null;
+    const totalCategories = categories.length;
 
-                const data = await response.json();
-
-                if (!response.ok) {
-                    throw new Error(data.message || "Failed to fetch products");
-                }
-
-                if (isMounted) {
-                    setProducts(data.products);
-                }
-
-            } catch (error) {
-                console.error("Products fetching error:", error);
-
-            } finally {
-                if (isMounted) {
-                    setProductLoading(false);
-                }
-            }
-        };
-
-        fetchProducts();
-
-        return () => {
-            isMounted = false;
-        };
-
-    }, []);
-
-        const totalCategories = getUniqueCategories(products).length;
-
-        const stats = [
+    const stats = [
         {
             title: "Total Products",
-            value: productLoading ? "..." : String(products.length),
+            value:
+                !hasProductStats && productLoading
+                    ? "..."
+                    : hasProductStats
+                      ? String(totalCatalogueProducts)
+                      : "—",
             icon: <FiPackage size={24} />,
             accent: "text-amber-400 bg-amber-500/10 border-amber-500/20",
         },
         {
             title: "Categories",
-            value: productLoading ? "..." : String(totalCategories),
+            value:
+                !hasProductStats && productLoading
+                    ? "..."
+                    : String(totalCategories),
             icon: <FiTag size={24} />,
             accent: "text-sky-400 bg-sky-500/10 border-sky-500/20",
         },

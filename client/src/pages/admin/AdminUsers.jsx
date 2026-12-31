@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import {
     FiAlertTriangle,
     FiCheckCircle,
@@ -14,11 +14,18 @@ import {
     FiUserX,
     FiX,
 } from "react-icons/fi";
-import { clearAuthSession, getToken } from "../../utils/auth";
+import { clearAuthSession } from "../../utils/auth";
 import { clearCart } from "../../store/cartSlice";
+import { resetAdminProducts } from "../../store/adminProductsSlice";
+import { resetAdminOrders } from "../../store/adminOrdersSlice";
+import {
+    buildUsersQueryKey,
+    deleteAdminUser,
+    fetchAdminUsers,
+    resetAdminUsers,
+    updateAdminUserStatus,
+} from "../../store/adminUsersSlice";
 
-const API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/$/, "");
-const API_URL = `${API_BASE}/api/admin/users`;
 const PAGE_SIZE = 10;
 
 const STATUS_OPTIONS = [
@@ -38,27 +45,6 @@ const formatDate = (value) => {
               year: "numeric",
           });
 };
-
-async function readResponse(response) {
-    const contentType = response.headers.get("content-type") || "";
-    if (!contentType.includes("application/json")) {
-        const text = await response.text();
-        const err = new Error(
-            response.status === 404
-                ? "Backend route not found (404). Please restart your backend server in the server folder (Ctrl + C, then npm run dev)."
-                : `Server returned a non-JSON response (${response.status}). Check the API URL and backend route. ${text.slice(0, 100)}`
-        );
-        err.status = response.status;
-        throw err;
-    }
-    const data = await response.json();
-    if (!response.ok) {
-        const err = new Error(data.message || "Request failed.");
-        err.status = response.status;
-        throw err;
-    }
-    return data;
-}
 
 const getModalConfig = (mode) => {
     if (mode === "deactivate") {
@@ -102,25 +88,50 @@ function AdminUser() {
     const navigate = useNavigate();
     const dispatch = useDispatch();
 
-    const [users, setUsers] = useState([]);
     const [searchInput, setSearchInput] = useState("");
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("all");
     const [page, setPage] = useState(1);
-    const [totalPages, setTotalPages] = useState(1);
-    const [filteredTotal, setFilteredTotal] = useState(0);
-    const [summary, setSummary] = useState({ total: 0, active: 0, inactive: 0 });
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
+    const [actionError, setActionError] = useState("");
     const [message, setMessage] = useState(() => location.state?.message || "");
     const [confirmModal, setConfirmModal] = useState(null);
     const [submittingAction, setSubmittingAction] = useState(false);
     const [actionUserId, setActionUserId] = useState(null);
 
+    const {
+        cache,
+        summary,
+        hasSummary,
+        inFlightKey,
+        loading,
+        isRefreshing,
+        error: reduxError,
+    } = useSelector((state) => state.adminUsers);
+
+    const queryKey = buildUsersQueryKey({
+        page,
+        limit: PAGE_SIZE,
+        search,
+        status: statusFilter,
+    });
+    const cachedEntry = cache[queryKey];
+    const hasCachedData = Boolean(cachedEntry);
+    const users = cachedEntry?.items ?? [];
+    const filteredTotal = cachedEntry?.totalUsers ?? 0;
+    const totalPages = cachedEntry?.totalPages ?? 1;
+
+    const isInitialLoading =
+        !hasCachedData && (loading || inFlightKey === queryKey);
+    const isBusy = isInitialLoading || isRefreshing;
+    const error = actionError || reduxError;
+
     const handleUnauthorized = useCallback(
         (msg) => {
             clearAuthSession();
             dispatch(clearCart());
+            dispatch(resetAdminProducts());
+            dispatch(resetAdminUsers());
+            dispatch(resetAdminOrders());
             navigate("/login", {
                 replace: true,
                 state: msg ? { message: msg } : undefined,
@@ -135,66 +146,44 @@ function AdminUser() {
         }
     }, [location.pathname, location.state, navigate]);
 
-    const fetchUsers = useCallback(async () => {
-        try {
-            setLoading(true);
-            setError("");
-
-            const params = new URLSearchParams({
-                page: String(page),
-                limit: String(PAGE_SIZE),
+    const loadUsers = useCallback(
+        (force = false) => {
+            return dispatch(
+                fetchAdminUsers({
+                    page,
+                    limit: PAGE_SIZE,
+                    search,
+                    status: statusFilter,
+                    force,
+                })
+            ).then((action) => {
+                if (
+                    fetchAdminUsers.rejected.match(action) &&
+                    action.payload?.status === 401
+                ) {
+                    handleUnauthorized(action.payload.message);
+                    return;
+                }
+                if (
+                    fetchAdminUsers.fulfilled.match(action) &&
+                    action.payload.currentPage !== page
+                ) {
+                    setPage(action.payload.currentPage);
+                }
             });
-            if (search) params.set("search", search);
-            if (statusFilter !== "all") params.set("status", statusFilter);
-
-            const token = getToken();
-            const response = await fetch(`${API_URL}?${params.toString()}`, {
-                headers: token ? { Authorization: `Bearer ${token}` } : {},
-            });
-            const data = await readResponse(response);
-
-            const fetchedUsers = Array.isArray(data.users) ? data.users : [];
-            const serverTotal = Number(data.totalUsers ?? data.total ?? 0);
-            const hasServerStatusCounts =
-                data.activeCustomers !== undefined || data.inactiveCustomers !== undefined;
-            const fallbackActive = fetchedUsers.filter((u) => u.isActive !== false).length;
-            const fallbackInactive = fetchedUsers.filter((u) => u.isActive === false).length;
-
-            setUsers(fetchedUsers);
-            setTotalPages(Math.max(1, Number(data.totalPages) || 1));
-            setFilteredTotal(serverTotal);
-            setSummary({
-                total: Number(data.totalCustomers ?? serverTotal),
-                active: hasServerStatusCounts ? Number(data.activeCustomers ?? 0) : fallbackActive,
-                inactive: hasServerStatusCounts
-                    ? Number(data.inactiveCustomers ?? 0)
-                    : fallbackInactive,
-            });
-
-            const returnedPage = Number(data.currentPage ?? data.page);
-            if (returnedPage && returnedPage !== page) {
-                setPage(returnedPage);
-            }
-        } catch (err) {
-            if (err.status === 401) {
-                handleUnauthorized(err.message);
-                return;
-            }
-            setError(err.message || "Something went wrong while loading customers.");
-        } finally {
-            setLoading(false);
-        }
-    }, [handleUnauthorized, page, search, statusFilter]);
+        },
+        [dispatch, handleUnauthorized, page, search, statusFilter]
+    );
 
     useEffect(() => {
         let active = true;
-        Promise.resolve().then(() => {
-            if (active) fetchUsers();
-        });
+        if (active) {
+            loadUsers(false);
+        }
         return () => {
             active = false;
         };
-    }, [fetchUsers]);
+    }, [loadUsers]);
 
     useEffect(() => {
         if (!confirmModal) return undefined;
@@ -227,7 +216,7 @@ function AdminUser() {
     };
 
     const openActionModal = (mode, user) => {
-        setError("");
+        setActionError("");
         setMessage("");
         setConfirmModal({ mode, user });
     };
@@ -241,32 +230,23 @@ function AdminUser() {
         if (!confirmModal || submittingAction) return;
 
         const { mode, user: targetUser } = confirmModal;
-        const token = getToken();
 
         try {
             setSubmittingAction(true);
             setActionUserId(targetUser._id);
-            setError("");
+            setActionError("");
             setMessage("");
 
-            let response;
-            if (mode === "delete") {
-                response = await fetch(`${API_URL}/${targetUser._id}`, {
-                    method: "DELETE",
-                    headers: token ? { Authorization: `Bearer ${token}` } : {},
-                });
-            } else {
-                response = await fetch(`${API_URL}/${targetUser._id}/status`, {
-                    method: "PATCH",
-                    headers: {
-                        "Content-Type": "application/json",
-                        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                    },
-                    body: JSON.stringify({ isActive: mode === "reactivate" }),
-                });
-            }
+            const data =
+                mode === "delete"
+                    ? await dispatch(deleteAdminUser(targetUser._id)).unwrap()
+                    : await dispatch(
+                          updateAdminUserStatus({
+                              id: targetUser._id,
+                              isActive: mode === "reactivate",
+                          })
+                      ).unwrap();
 
-            const data = await readResponse(response);
             setMessage(
                 data.message ||
                     (mode === "delete"
@@ -276,15 +256,15 @@ function AdminUser() {
                           : "Customer deactivated successfully.")
             );
             setConfirmModal(null);
-            await fetchUsers();
+            await loadUsers(true);
         } catch (err) {
-            if (err.status === 401) {
+            if (err?.status === 401) {
                 setConfirmModal(null);
                 handleUnauthorized(err.message);
                 return;
             }
             setConfirmModal(null);
-            setError(err.message || "Could not complete this action.");
+            setActionError(err?.message || "Could not complete this action.");
         } finally {
             setSubmittingAction(false);
             setActionUserId(null);
@@ -309,11 +289,14 @@ function AdminUser() {
                 </div>
                 <button
                     type="button"
-                    onClick={fetchUsers}
-                    disabled={loading || submittingAction}
+                    onClick={() => {
+                        setActionError("");
+                        loadUsers(true);
+                    }}
+                    disabled={isBusy || submittingAction}
                     className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-neutral-800 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                    <FiRefreshCw className={loading ? "animate-spin" : ""} /> Refresh
+                    <FiRefreshCw className={isBusy ? "animate-spin" : ""} /> Refresh
                 </button>
             </div>
 
@@ -328,7 +311,7 @@ function AdminUser() {
                                 Registered Customers
                             </p>
                             <p className="mt-0.5 text-2xl font-bold text-white">
-                                {loading ? "…" : summary.total}
+                                {!hasSummary && isInitialLoading ? "…" : summary.total}
                             </p>
                         </div>
                     </div>
@@ -342,7 +325,7 @@ function AdminUser() {
                                 Active
                             </p>
                             <p className="mt-0.5 text-2xl font-bold text-emerald-300">
-                                {loading ? "…" : summary.active}
+                                {!hasSummary && isInitialLoading ? "…" : summary.active}
                             </p>
                         </div>
                     </div>
@@ -356,7 +339,7 @@ function AdminUser() {
                                 Inactive
                             </p>
                             <p className="mt-0.5 text-2xl font-bold text-rose-300">
-                                {loading ? "…" : summary.inactive}
+                                {!hasSummary && isInitialLoading ? "…" : summary.inactive}
                             </p>
                         </div>
                     </div>
@@ -434,7 +417,7 @@ function AdminUser() {
                     <span>{error}</span>
                     <button
                         type="button"
-                        onClick={() => setError("")}
+                        onClick={() => setActionError("")}
                         aria-label="Dismiss error"
                         className="cursor-pointer rounded p-1 text-rose-300/80 transition hover:bg-rose-500/20 hover:text-rose-200"
                     >
@@ -444,7 +427,15 @@ function AdminUser() {
             )}
 
             <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-xl font-semibold">Customer List</h2>
+                <div className="flex items-center gap-2.5">
+                    <h2 className="text-xl font-semibold">Customer List</h2>
+                    {isRefreshing && hasCachedData && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">
+                            <FiRefreshCw size={11} className="animate-spin" />
+                            Updating...
+                        </span>
+                    )}
+                </div>
                 <span className="text-sm text-neutral-400">
                     Page {page} of {totalPages}
                 </span>
@@ -462,7 +453,7 @@ function AdminUser() {
                         </tr>
                     </thead>
                     <tbody>
-                        {loading ? (
+                        {isInitialLoading ? (
                             <tr>
                                 <td colSpan="5" className="px-5 py-10 text-center text-neutral-400">
                                     Loading customers...
@@ -570,7 +561,7 @@ function AdminUser() {
                 <div className="flex items-center gap-2">
                     <button
                         type="button"
-                        disabled={page <= 1 || loading}
+                        disabled={page <= 1 || isInitialLoading}
                         onClick={() => setPage((current) => Math.max(1, current - 1))}
                         className="cursor-pointer rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-2 text-sm text-neutral-200 transition hover:border-amber-500/50 disabled:cursor-not-allowed disabled:opacity-40"
                     >
@@ -581,7 +572,7 @@ function AdminUser() {
                     </span>
                     <button
                         type="button"
-                        disabled={page >= totalPages || loading}
+                        disabled={page >= totalPages || isInitialLoading}
                         onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
                         className="cursor-pointer rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-2 text-sm text-neutral-200 transition hover:border-amber-500/50 disabled:cursor-not-allowed disabled:opacity-40"
                     >

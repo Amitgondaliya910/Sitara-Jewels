@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import {
     FiArrowLeft,
     FiCalendar,
@@ -15,6 +15,13 @@ import {
 } from "react-icons/fi";
 import { clearAuthSession, getToken } from "../../utils/auth";
 import { clearCart } from "../../store/cartSlice";
+import { resetAdminProducts } from "../../store/adminProductsSlice";
+import { resetAdminUsers } from "../../store/adminUsersSlice";
+import {
+    resetAdminOrders,
+    selectCachedOrderById,
+    updateAdminOrderStatus,
+} from "../../store/adminOrdersSlice";
 
 const API_BASE = (
     import.meta.env.VITE_API_URL || "http://localhost:5000"
@@ -56,17 +63,24 @@ function OrderDetails() {
     const navigate = useNavigate();
     const dispatch = useDispatch();
 
-    const [order, setOrder] = useState(null);
-    const [selectedStatus, setSelectedStatus] = useState("Pending");
-    const [loading, setLoading] = useState(true);
+    const cachedOrder = useSelector((state) => selectCachedOrderById(state, id));
+    const [order, setOrder] = useState(() => cachedOrder);
+    const [selectedStatus, setSelectedStatus] = useState(
+        () => cachedOrder?.status || "Pending"
+    );
+    const [loading, setLoading] = useState(() => !cachedOrder);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
+    const hasCachedRef = useRef(Boolean(cachedOrder));
 
     const handleUnauthorized = useCallback(
         (msg) => {
             clearAuthSession();
             dispatch(clearCart());
+            dispatch(resetAdminProducts());
+            dispatch(resetAdminUsers());
+            dispatch(resetAdminOrders());
             navigate("/login", {
                 replace: true,
                 state: msg ? { message: msg } : undefined,
@@ -77,7 +91,9 @@ function OrderDetails() {
 
     const fetchOrder = useCallback(async () => {
         try {
-            setLoading(true);
+            if (!hasCachedRef.current) {
+                setLoading(true);
+            }
             setError("");
 
             const token = getToken();
@@ -96,9 +112,12 @@ function OrderDetails() {
             }
 
             setOrder(data.order);
+            hasCachedRef.current = Boolean(data.order);
             setSelectedStatus(data.order?.status || "Pending");
         } catch (err) {
-            setError(err.message || "Something went wrong while loading this order.");
+            if (!hasCachedRef.current) {
+                setError(err.message || "Something went wrong while loading this order.");
+            }
         } finally {
             setLoading(false);
         }
@@ -122,31 +141,25 @@ function OrderDetails() {
             setError("");
             setMessage("");
 
-            const token = getToken();
-            const response = await fetch(`${API_URL}/${id}/status`, {
-                method: "PATCH",
-                headers: {
-                    "Content-Type": "application/json",
-                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                },
-                body: JSON.stringify({ status: selectedStatus }),
-            });
+            const result = await dispatch(
+                updateAdminOrderStatus({ id, status: selectedStatus })
+            ).unwrap();
 
-            const data = await response.json();
-
-            if (response.status === 401) {
-                handleUnauthorized(data.message);
+            if (result.order) {
+                setOrder(result.order);
+                setSelectedStatus(result.order.status);
+            } else {
+                setOrder((prev) =>
+                    prev ? { ...prev, status: selectedStatus } : prev
+                );
+            }
+            setMessage(result.message || "Order status updated successfully.");
+        } catch (err) {
+            if (err?.status === 401) {
+                handleUnauthorized(err.message);
                 return;
             }
-            if (!response.ok) {
-                throw new Error(data.message || "Could not update order status.");
-            }
-
-            setOrder(data.order);
-            setSelectedStatus(data.order.status);
-            setMessage(data.message || "Order status updated successfully.");
-        } catch (err) {
-            setError(err.message || "Unable to update order status.");
+            setError(err?.message || "Unable to update order status.");
         } finally {
             setSaving(false);
         }

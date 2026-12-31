@@ -68,3 +68,42 @@ export const loginSchema = Joi.object({
             "any.required": "Password is required",
         }),
 });
+
+export const verifyOtpSchema = Joi.object({
+    email: Joi.string()
+        .trim()
+        .lowercase()
+        .email({ tlds: { allow: false } })
+        .required()
+        .messages({
+            "string.base": "Email must be text",
+            "string.empty": "Email is required",
+            "string.email": "Please enter a valid email address",
+            "any.required": "Email is required",
+        }),
+
+    otp: Joi.string()
+        .trim()
+        .pattern(/^\d{6}$/)
+        .required()
+        .messages({
+            "string.base": "OTP must be text",
+            "string.empty": "OTP is required",
+            "string.pattern.base": "Please enter a valid 6-digit OTP",
+            "any.required": "OTP is required",
+        }),
+});
+
+export const resendOtpSchema = Joi.object({
+    email: Joi.string()
+        .trim()
+        .lowercase()
+        .email({ tlds: { allow: false } })
+        .required()
+        .messages({
+            "string.base": "Email must be text",
+            "string.empty": "Email is required",
+            "string.email": "Please enter a valid email address",
+            "any.required": "Email is required",
+        }),
+});

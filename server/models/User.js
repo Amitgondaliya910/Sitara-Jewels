@@ -9,7 +9,8 @@ const userSchema = new mongoose.Schema(
         // "user" = Customer account (existing DB records keep working without migration)
         // "admin" = Administrator account (separate dashboard access)
         role: { type: String, enum: ["user", "admin"], default: "user" },
-        isActive: { type: Boolean, default: true }
+        isActive: { type: Boolean, default: true },
+        isEmailVerified: { type: Boolean, default: true }
     },
     { timestamps: true }
 );

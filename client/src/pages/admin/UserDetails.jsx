@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import {
     FiAlertTriangle,
     FiArrowLeft,
@@ -17,6 +17,14 @@ import {
 } from "react-icons/fi";
 import { clearAuthSession, getToken } from "../../utils/auth";
 import { clearCart } from "../../store/cartSlice";
+import { resetAdminProducts } from "../../store/adminProductsSlice";
+import { resetAdminOrders } from "../../store/adminOrdersSlice";
+import {
+    deleteAdminUser,
+    resetAdminUsers,
+    selectCachedUserById,
+    updateAdminUserStatus,
+} from "../../store/adminUsersSlice";
 
 const API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:5000").replace(/\/$/, "");
 const API_URL = `${API_BASE}/api/admin/users`;
@@ -98,17 +106,22 @@ function UserDetails() {
     const navigate = useNavigate();
     const dispatch = useDispatch();
 
-    const [user, setUser] = useState(null);
-    const [loading, setLoading] = useState(true);
+    const cachedUser = useSelector((state) => selectCachedUserById(state, id));
+    const [user, setUser] = useState(() => cachedUser);
+    const [loading, setLoading] = useState(() => !cachedUser);
     const [error, setError] = useState("");
     const [message, setMessage] = useState("");
     const [confirmModal, setConfirmModal] = useState(null);
     const [submittingAction, setSubmittingAction] = useState(false);
+    const hasCachedRef = useRef(Boolean(cachedUser));
 
     const handleUnauthorized = useCallback(
         (msg) => {
             clearAuthSession();
             dispatch(clearCart());
+            dispatch(resetAdminProducts());
+            dispatch(resetAdminUsers());
+            dispatch(resetAdminOrders());
             navigate("/login", {
                 replace: true,
                 state: msg ? { message: msg } : undefined,
@@ -119,7 +132,9 @@ function UserDetails() {
 
     const fetchUser = useCallback(async () => {
         try {
-            setLoading(true);
+            if (!hasCachedRef.current) {
+                setLoading(true);
+            }
             setError("");
 
             const token = getToken();
@@ -128,12 +143,15 @@ function UserDetails() {
             });
             const data = await readResponse(response);
             setUser(data.user);
+            hasCachedRef.current = Boolean(data.user);
         } catch (err) {
             if (err.status === 401) {
                 handleUnauthorized(err.message);
                 return;
             }
-            setError(err.message || "Something went wrong while loading this customer.");
+            if (!hasCachedRef.current) {
+                setError(err.message || "Something went wrong while loading this customer.");
+            }
         } finally {
             setLoading(false);
         }
@@ -175,33 +193,14 @@ function UserDetails() {
         if (!confirmModal || !user || submittingAction) return;
 
         const mode = confirmModal;
-        const token = getToken();
 
         try {
             setSubmittingAction(true);
             setError("");
             setMessage("");
 
-            let response;
             if (mode === "delete") {
-                response = await fetch(`${API_URL}/${id}`, {
-                    method: "DELETE",
-                    headers: token ? { Authorization: `Bearer ${token}` } : {},
-                });
-            } else {
-                response = await fetch(`${API_URL}/${id}/status`, {
-                    method: "PATCH",
-                    headers: {
-                        "Content-Type": "application/json",
-                        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-                    },
-                    body: JSON.stringify({ isActive: mode === "reactivate" }),
-                });
-            }
-
-            const data = await readResponse(response);
-
-            if (mode === "delete") {
+                const data = await dispatch(deleteAdminUser(id)).unwrap();
                 setConfirmModal(null);
                 navigate("/admin/users", {
                     replace: true,
@@ -210,8 +209,16 @@ function UserDetails() {
                 return;
             }
 
+            const data = await dispatch(
+                updateAdminUserStatus({ id, isActive: mode === "reactivate" })
+            ).unwrap();
+
             if (data.user) {
                 setUser(data.user);
+            } else {
+                setUser((prev) =>
+                    prev ? { ...prev, isActive: mode === "reactivate" } : prev
+                );
             }
             setMessage(
                 data.message ||
@@ -221,13 +228,13 @@ function UserDetails() {
             );
             setConfirmModal(null);
         } catch (err) {
-            if (err.status === 401) {
+            if (err?.status === 401) {
                 setConfirmModal(null);
                 handleUnauthorized(err.message);
                 return;
             }
             setConfirmModal(null);
-            setError(err.message || "Could not complete this action.");
+            setError(err?.message || "Could not complete this action.");
         } finally {
             setSubmittingAction(false);
         }
